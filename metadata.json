@@ -1,0 +1,6 @@
+{
+  "name": "Kinesis Atlas",
+  "description": "Dark-mode-first interactive anatomical body map, precision exercise form guides, progressive variations, and cloud-synced strength log PWA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

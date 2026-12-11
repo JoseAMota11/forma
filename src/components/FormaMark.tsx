@@ -4,27 +4,20 @@ interface FormaMarkProps {
   className?: string;
 }
 
-export const FormaMark: React.FC<FormaMarkProps> = ({ className = 'h-7 w-7' }) => {
+/** An "F" built like a skeleton: ink limbs, vermilion joints, inside a specimen circle. */
+export const FormaMark: React.FC<FormaMarkProps> = ({ className = 'h-9 w-9' }) => {
   return (
-    <svg
-      viewBox="0 0 512 512"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <rect width="512" height="512" rx="112" fill="#090B0E" />
-      <rect
-        x="18"
-        y="18"
-        width="476"
-        height="476"
-        rx="96"
-        stroke="#FFFFFF"
-        strokeOpacity="0.12"
-        strokeWidth="12"
-      />
-      <path d="M144 112H368L334 174H210V368L144 400V112Z" fill="#F95738" />
-      <path d="M228 224H334L302 282H228V224Z" fill="#F2F4F7" />
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className={className}>
+      <circle cx="32" cy="32" r="29" stroke="var(--ink)" strokeWidth="2" />
+      <path d="M32 0v7M32 57v7M0 32h7M57 32h7" stroke="var(--ink)" strokeWidth="1.5" />
+      <path d="M24 48V17h20M24 31h13" stroke="var(--ink)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <g fill="var(--accent)">
+        <circle cx="24" cy="17" r="4" />
+        <circle cx="44" cy="17" r="4" />
+        <circle cx="24" cy="31" r="4" />
+        <circle cx="37" cy="31" r="4" />
+        <circle cx="24" cy="48" r="4" />
+      </g>
     </svg>
   );
 };

@@ -1,10 +1,67 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * "Anatomical plate" design system.
+ * Light = printed atlas on cream paper. Dark = the same plate as a negative.
+ * Components only use the semantic colors below, never raw hex values.
+ */
+:root {
+  color-scheme: light;
+  --paper: #f2ede1;
+  --paper-deep: #e8e0cd;
+  --sheet: #f9f6ee;
+  --ink: #1c1a17;
+  --ink-soft: #47423a;
+  --ink-faint: #675f52;
+  --rule: rgb(28 26 23 / 0.17);
+  --rule-strong: rgb(28 26 23 / 0.72);
+  --accent: #b93815;
+  --accent-ink: #fff8ee;
+  --ochre: #86620a;
+  --ok: #2e6a43;
+  --danger: #a31d18;
+  --grain-opacity: 0.32;
+}
+
+.dark {
+  color-scheme: dark;
+  --paper: #101820;
+  --paper-deep: #0b1117;
+  --sheet: #16212c;
+  --ink: #ede6d3;
+  --ink-soft: #c6bfab;
+  --ink-faint: #99927f;
+  --rule: rgb(237 230 211 / 0.16);
+  --rule-strong: rgb(237 230 211 / 0.65);
+  --accent: #f4744b;
+  --accent-ink: #17100b;
+  --ochre: #dcae42;
+  --ok: #82c89c;
+  --danger: #ff8f80;
+  --grain-opacity: 0.1;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-deep: var(--paper-deep);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-ochre: var(--ochre);
+  --color-ok: var(--ok);
+  --color-danger: var(--danger);
+}
+
 @theme {
-  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
@@ -13,18 +70,67 @@
     scroll-behavior: smooth;
   }
 
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+  }
+
+  /* Paper grain, drawn once behind everything */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    font-optical-sizing: auto;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
-/* Optical compensation for dark mode typography */
-.dark body {
-  letter-spacing: 0.008em;
+@layer components {
+  /* Small spaced capitals used for plate numbers and column heads */
+  .label-caps {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  /* The thick-over-thin double rule that opens every plate */
+  .plate-rule {
+    border-top: 3px solid var(--rule-strong);
+    box-shadow: inset 0 3px 0 var(--paper), inset 0 4px 0 var(--rule-strong);
+    height: 4px;
+  }
+
+  /* Ruled notebook lines */
+  .ruled {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 31px,
+      var(--rule) 31px 32px
+    );
+  }
 }
 
 /* Safe area padding for standalone PWA bottom bar */
@@ -32,7 +138,36 @@
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
-/* Subtle custom scrollbars */
+/* Range input drawn as a ruler with an ink cursor */
+.scrubber {
+  appearance: none;
+  background: transparent;
+  height: 20px;
+}
+.scrubber::-webkit-slider-runnable-track {
+  height: 8px;
+  border-bottom: 1px solid var(--rule-strong);
+  background-image: repeating-linear-gradient(to right, var(--rule-strong) 0 1px, transparent 1px 5%);
+}
+.scrubber::-webkit-slider-thumb {
+  appearance: none;
+  width: 4px;
+  height: 20px;
+  margin-top: -6px;
+  background: var(--accent);
+}
+.scrubber::-moz-range-track {
+  height: 1px;
+  background: var(--rule-strong);
+}
+.scrubber::-moz-range-thumb {
+  width: 4px;
+  height: 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -43,12 +178,7 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.28);
-  border-radius: 3px;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.18);
+  background: var(--rule);
 }
 
 @media (prefers-reduced-motion: reduce) {

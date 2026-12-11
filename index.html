@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -8,10 +8,10 @@
       name="description"
       content="Explore an interactive anatomical muscle map, precision lifting form guides, biomechanical animations, and progressive exercise variations in Forma."
     />
-    <meta name="theme-color" content="#090B0E" />
+    <meta name="theme-color" content="#F2EDE1" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Forma" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -33,11 +33,11 @@
       content="Explore an interactive anatomical muscle map, precision lifting form guides, biomechanical animations, and progressive exercise variations in Forma."
     />
 
-    <!-- Typography: Outfit (Display), DM Sans (Body), JetBrains Mono (Tabular Telemetry) -->
+    <!-- Typography: Fraunces (plates), Instrument Sans (body), IBM Plex Mono (data) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
 
@@ -61,16 +61,18 @@
       (function () {
         try {
           var saved = localStorage.getItem('kinesis-theme');
-          if (saved === 'light') {
-            document.documentElement.classList.remove('dark');
-          } else {
+          if (!saved) {
+            var store = JSON.parse(localStorage.getItem('kinesis-atlas-store-v1') || 'null');
+            saved = store && store.state && store.state.theme;
+          }
+          if (saved === 'dark') {
             document.documentElement.classList.add('dark');
           }
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-[#F7F8FA] text-[#111419] dark:bg-[#090B0E] dark:text-[#F2F4F7] antialiased selection:bg-[#F95738]/25 selection:text-[#F95738]">
+  <body class="antialiased selection:bg-accent/25">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

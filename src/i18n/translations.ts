@@ -32,17 +32,17 @@ export const UI_COPY = {
       es: 'ES',
     },
     aria: {
+      preferences: 'Preferences',
       primaryNav: 'Primary navigation',
       mobileNav: 'Mobile navigation',
       dismissError: 'Dismiss error',
     },
     hero: {
-      kicker: 'Forma · Biomechanics & Form Atlas',
+      plate: 'Plate',
+      figure: 'Fig.',
       title: 'Train every muscle with biomechanical precision.',
       subtitle:
-        'Select any muscle group on the anatomical map to filter exercises, scrub through 3D-perspective rep mechanics, and step cleanly across progression ladders.',
-      cta: 'Explore Muscle Map',
-      imageAlt: 'Minimalist strength training studio with competition barbell and urethane plates',
+        'Select any muscle group on the anatomical map to filter exercises, scrub through each rep, and climb the progression ladders.',
     },
     bodyMap: {
       title: 'Interactive Body Map',
@@ -405,17 +405,17 @@ export const UI_COPY = {
       es: 'ES',
     },
     aria: {
+      preferences: 'Preferencias',
       primaryNav: 'Navegación principal',
       mobileNav: 'Navegación móvil',
       dismissError: 'Descartar error',
     },
     hero: {
-      kicker: 'Forma · Atlas de Biomecánica y Técnica',
+      plate: 'Lámina',
+      figure: 'Fig.',
       title: 'Entrena cada músculo con precisión biomecánica.',
       subtitle:
-        'Selecciona cualquier grupo muscular en el mapa anatómico para filtrar ejercicios, analizar la mecánica en perspectiva 3D y avanzar por escaleras de progresión.',
-      cta: 'Explorar mapa muscular',
-      imageAlt: 'Estudio minimalista de entrenamiento de fuerza con barra de competición y discos',
+        'Selecciona cualquier grupo muscular en el mapa anatómico para filtrar ejercicios, recorrer cada repetición y subir por las escaleras de progresión.',
     },
     bodyMap: {
       title: 'Mapa corporal interactivo',

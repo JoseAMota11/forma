@@ -661,7 +661,7 @@ export const useTrainingStore = create<TrainingState>()(
       return {
       activeTab: 'atlas',
       activeExerciseSlug: null,
-      theme: 'dark',
+      theme: 'light',
       language: 'en',
 
       bodySide: 'front',

@@ -121,6 +121,8 @@ export const UI_COPY = {
         Plantarflexion: 'Plantarflexion',
         'Lever extension': 'Lever extension',
         'Hip flexion': 'Hip flexion',
+        'Knee flexion': 'Knee flexion',
+        'Shoulder elevation': 'Shoulder elevation',
       } as Record<string, string>,
     },
     modal: {
@@ -494,6 +496,8 @@ export const UI_COPY = {
         Plantarflexion: 'Flexión plantar',
         'Lever extension': 'Extensión de palanca',
         'Hip flexion': 'Flexión de cadera',
+        'Knee flexion': 'Flexión de rodilla',
+        'Shoulder elevation': 'Elevación de hombros',
       } as Record<string, string>,
     },
     modal: {

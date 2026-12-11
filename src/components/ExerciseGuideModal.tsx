@@ -39,10 +39,12 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
       ? `${(lastPointer.x / window.innerWidth) * 100}% ${(lastPointer.y / window.innerHeight) * 100}%`
       : '50% 50%'
   );
-  const [innerTab, setInnerTab] = useState<'form' | 'progressions' | 'log'>('form');
+  const [selectedTab, setInnerTab] = useState<'form' | 'progressions' | 'log'>('form');
   const language = useTrainingStore((s) => s.language);
   const t = UI_COPY[language];
   const exercise = useMemo(() => getLocalizedExercise(rawExercise, language), [rawExercise, language]);
+  // Exercises outside a progression ladder have no progressions tab
+  const innerTab = selectedTab === 'progressions' && !exercise.chainId ? 'form' : selectedTab;
 
   const openExercise = useTrainingStore((s) => s.openExercise);
   const progressBySlug = useTrainingStore((s) => s.progressBySlug);
@@ -90,7 +92,7 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
 
   const chainExercises = useMemo(() => {
     return EXERCISES.filter((e) => e.chainId === exercise.chainId)
-      .sort((a, b) => a.chainOrder - b.chainOrder)
+      .sort((a, b) => (a.chainOrder ?? 0) - (b.chainOrder ?? 0))
       .map((e) => getLocalizedExercise(e, language));
   }, [exercise.chainId, language]);
 
@@ -287,7 +289,9 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
                     ['progressions', t.modal.tabs.progressions],
                     ['log', t.modal.tabs.log],
                   ] as const
-                ).map(([key, label]) => (
+                )
+                  .filter(([key]) => key !== 'progressions' || exercise.chainId)
+                  .map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
@@ -369,7 +373,7 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
                 </div>
               )}
 
-              {innerTab === 'progressions' && (
+              {innerTab === 'progressions' && exercise.chainId && (
                 <div className="space-y-5">
                   <p className="text-sm text-ink-soft leading-relaxed">{t.modal.progressionsIntro}</p>
 

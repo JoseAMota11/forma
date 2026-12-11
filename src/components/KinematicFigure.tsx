@@ -19,6 +19,7 @@ interface KinematicFigureProps {
 /** The joint whose angle the pose reports, with the two segments that form it. */
 function angleJoint(pose: JointPose): [Point, Point, Point] | null {
   const label = pose.jointLabel.toLowerCase();
+  if (label.includes('elevation')) return null;
   if (label.includes('knee')) return [pose.hip, pose.knee, pose.ankle];
   if (label.includes('hip') || label.includes('lever')) return [pose.shoulder, pose.hip, pose.knee];
   if (label.includes('shoulder')) return [pose.hip, pose.shoulder, pose.elbow];
@@ -197,7 +198,7 @@ export const KinematicFigure = React.memo(function KinematicFigure({
             <g>
               <line
                 x1="46"
-                y1="52"
+                y1={Math.min(52, pose.cableOrigin?.[1] ?? 52)}
                 x2="46"
                 y2="226"
                 stroke="var(--ink-faint)"
@@ -253,6 +254,73 @@ export const KinematicFigure = React.memo(function KinematicFigure({
                 strokeWidth="1.8"
               />
             </g>
+          )}
+
+          {pose.support === 'low-bar' && (
+            <g stroke="var(--ink-soft)" strokeWidth="3.5" strokeLinecap="round">
+              <line x1="184" y1="120" x2="244" y2="120" />
+              <line x1="240" y1="120" x2="240" y2="226" strokeWidth="2" strokeOpacity="0.45" />
+            </g>
+          )}
+          {pose.support === 'leg-press' && (
+            <g stroke="var(--ink-faint)" strokeWidth="5" strokeLinecap="round">
+              {/* Reclined pad, seat and rail */}
+              <line x1="88" y1="146" x2="136" y2="198" />
+              <line x1="136" y1="198" x2="168" y2="198" />
+              <line x1="140" y1="200" x2="140" y2="226" strokeWidth="4" />
+              <line x1="190" y1="196" x2="272" y2="120" strokeWidth="3" strokeOpacity="0.6" />
+              {/* Platform travels with the feet */}
+              <line
+                x1={pose.ankle[0] - 12}
+                y1={pose.ankle[1] - 20}
+                x2={pose.ankle[0] + 16}
+                y2={pose.ankle[1] + 12}
+                stroke="var(--accent)"
+              />
+            </g>
+          )}
+          {pose.support === 'leg-extension-machine' && (
+            <g stroke="var(--ink-faint)" strokeWidth="5" strokeLinecap="round">
+              <line x1="132" y1="104" x2="142" y2="176" />
+              <line x1="142" y1="178" x2="196" y2="178" />
+              <line x1="164" y1="180" x2="164" y2="226" strokeWidth="4" />
+              <line x1={pose.knee[0]} y1="178" x2={pose.ankle[0]} y2={pose.ankle[1]} strokeWidth="3" />
+            </g>
+          )}
+          {pose.support === 'leg-curl-machine' && (
+            <g stroke="var(--ink-faint)" strokeWidth="5" strokeLinecap="round">
+              <line x1="96" y1="172" x2="212" y2="172" />
+              <line x1="112" y1="174" x2="112" y2="226" strokeWidth="4" />
+              <line x1="196" y1="174" x2="196" y2="226" strokeWidth="4" />
+              <line x1="212" y1="172" x2={pose.ankle[0]} y2={pose.ankle[1]} strokeWidth="3" />
+            </g>
+          )}
+          {pose.support === 'hyper-bench' && (
+            <g stroke="var(--ink-faint)" strokeWidth="5" strokeLinecap="round">
+              <line x1="156" y1="172" x2="180" y2="160" />
+              <line x1="166" y1="170" x2="140" y2="226" strokeWidth="4" />
+              <line x1="88" y1="214" x2="116" y2="226" strokeWidth="4" />
+              <line x1="104" y1="222" x2="150" y2="206" strokeWidth="3" />
+            </g>
+          )}
+          {pose.support === 'seated-calf-machine' && (
+            <g stroke="var(--ink-faint)" strokeWidth="5" strokeLinecap="round">
+              <line x1="136" y1="182" x2="182" y2="182" />
+              <line x1="152" y1="184" x2="152" y2="226" strokeWidth="4" />
+              <rect x="204" y="218" width="28" height="9" rx="2" fill="var(--sheet)" strokeWidth="1.8" />
+              <line
+                x1={pose.knee[0] - 18}
+                y1={pose.knee[1] - 10}
+                x2={pose.knee[0] + 4}
+                y2={pose.knee[1] - 10}
+                stroke="var(--accent)"
+              />
+            </g>
+          )}
+
+          {/* Limbs resting on the leg machines get a roller pad */}
+          {(pose.support === 'leg-extension-machine' || pose.support === 'leg-curl-machine') && (
+            <circle cx={pose.ankle[0]} cy={pose.ankle[1]} r="10" fill="var(--sheet)" stroke="var(--accent)" strokeWidth="2" />
           )}
 
           {/* Far-side limbs */}

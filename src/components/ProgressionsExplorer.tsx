@@ -84,7 +84,7 @@ export const ProgressionsExplorer: React.FC = () => {
         {PROGRESSION_CHAINS.map((chain, chainIndex) => {
           const chainCopy = t.chains[chain.id] ?? chain;
           const steps = EXERCISES.filter((ex) => ex.chainId === chain.id)
-            .sort((a, b) => a.chainOrder - b.chainOrder)
+            .sort((a, b) => (a.chainOrder ?? 0) - (b.chainOrder ?? 0))
             .map((ex) => getLocalizedExercise(ex, language));
 
           return (

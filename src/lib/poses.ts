@@ -13,7 +13,13 @@ export type SupportApparatus =
   | 'cable-top-seat'
   | 'cable-row-bench'
   | 'cable-mid'
-  | 'calf-machine';
+  | 'calf-machine'
+  | 'low-bar'
+  | 'leg-press'
+  | 'leg-extension-machine'
+  | 'leg-curl-machine'
+  | 'hyper-bench'
+  | 'seated-calf-machine';
 
 export type LoadApparatus =
   | 'none'
@@ -421,6 +427,617 @@ export function getPose(exercise: Exercise, progress: number): JointPose {
         barPos: wrist,
         support: 'pullbar',
         load: 'none',
+      };
+    }
+
+    case 'cable-fly': {
+      const ankle: [number, number] = [194, 224];
+      const knee: [number, number] = [192, 170];
+      const hip: [number, number] = [170, 120];
+      const shoulder: [number, number] = [180, 66];
+      const elbow: [number, number] = [lerp(146, 210, d), lerp(84, 92, d)];
+      const wrist: [number, number] = [lerp(140, 242, d), lerp(62, 98, d)];
+      const head: [number, number] = [188, 45];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(100, 80, d)),
+        jointLabel: 'Shoulder flexion',
+        barPos: wrist,
+        rearKnee: [154, 174],
+        rearFoot: [128, 224],
+        cableOrigin: [52, 70],
+        support: 'cable-mid',
+        load: 'cable-handle',
+      };
+    }
+
+    case 'one-arm-dumbbell-row': {
+      const ankle: [number, number] = [88, 170];
+      const knee: [number, number] = [130, 168];
+      const hip: [number, number] = [134, 124];
+      const shoulder: [number, number] = [194, 118];
+      const elbow: [number, number] = [lerp(198, 162, d), lerp(152, 100, d)];
+      const wrist: [number, number] = [lerp(200, 178, d), lerp(184, 134, d)];
+      const head: [number, number] = [216, 112];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 78, d)),
+        jointLabel: 'Row retraction',
+        barPos: wrist,
+        rearKnee: [162, 176],
+        rearFoot: [158, 224],
+        support: 'flat-bench',
+        load: 'dumbbell',
+      };
+    }
+
+    case 'inverted-row': {
+      const ankle: [number, number] = [76, 222];
+      const knee: [number, number] = [lerp(119, 118, d), lerp(208, 200, d)];
+      const hip: [number, number] = [lerp(162, 159, d), lerp(195, 178, d)];
+      const shoulder: [number, number] = [lerp(210, 202, d), lerp(180, 150, d)];
+      const elbow: [number, number] = [lerp(211, 180, d), lerp(150, 160, d)];
+      const wrist: [number, number] = [212, 120];
+      const head: [number, number] = [lerp(232, 224, d), lerp(175, 142, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 70, d)),
+        jointLabel: 'Row retraction',
+        barPos: wrist,
+        support: 'low-bar',
+        load: 'none',
+      };
+    }
+
+    case 'straight-arm-pulldown': {
+      const ankle: [number, number] = [196, 224];
+      const knee: [number, number] = [200, 170];
+      const hip: [number, number] = [204, 120];
+      const shoulder: [number, number] = [180, 70];
+      const elbow: [number, number] = [lerp(150, 176, d), lerp(52, 104, d)];
+      const wrist: [number, number] = [lerp(122, 178, d), lerp(38, 138, d)];
+      const head: [number, number] = [168, 50];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(150, 14, d)),
+        jointLabel: 'Shoulder flexion',
+        barPos: wrist,
+        cableOrigin: [52, 30],
+        support: 'cable-mid',
+        load: 'cable-handle',
+      };
+    }
+
+    case 'face-pull': {
+      const ankle: [number, number] = [188, 224];
+      const knee: [number, number] = [186, 170];
+      const hip: [number, number] = [184, 118];
+      const shoulder: [number, number] = [188, 66];
+      const elbow: [number, number] = [lerp(152, 216, d), lerp(68, 60, d)];
+      const wrist: [number, number] = [lerp(118, 186, d), lerp(66, 46, d)];
+      const head: [number, number] = [184, 44];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(172, 62, d)),
+        jointLabel: 'Row retraction',
+        barPos: wrist,
+        cableOrigin: [52, 62],
+        support: 'cable-mid',
+        load: 'cable-handle',
+      };
+    }
+
+    case 'barbell-shrug': {
+      const ankle: [number, number] = [174, 224];
+      const knee: [number, number] = [176, 168];
+      const hip: [number, number] = [174, 116];
+      const shoulder: [number, number] = [174, lerp(66, 52, d)];
+      const elbow: [number, number] = [176, lerp(100, 86, d)];
+      const wrist: [number, number] = [178, lerp(134, 120, d)];
+      const head: [number, number] = [176, lerp(44, 34, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(4, 22, d)),
+        jointLabel: 'Shoulder elevation',
+        barPos: wrist,
+        support: 'none',
+        load: 'barbell',
+      };
+    }
+
+    case 'dumbbell-lateral-raise': {
+      const ankle: [number, number] = [174, 224];
+      const knee: [number, number] = [176, 168];
+      const hip: [number, number] = [174, 116];
+      const shoulder: [number, number] = [174, 62];
+      const elbow: [number, number] = [lerp(178, 212, d), lerp(98, 70, d)];
+      const wrist: [number, number] = [lerp(182, 248, d), lerp(132, 68, d)];
+      const head: [number, number] = [176, 40];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(10, 92, d)),
+        jointLabel: 'Shoulder abduction',
+        barPos: wrist,
+        support: 'none',
+        load: 'dumbbell',
+      };
+    }
+
+    case 'reverse-dumbbell-fly': {
+      const ankle: [number, number] = [160, 224];
+      const knee: [number, number] = [170, 172];
+      const hip: [number, number] = [138, 132];
+      const shoulder: [number, number] = [196, 108];
+      const elbow: [number, number] = [lerp(200, 170, d), lerp(142, 92, d)];
+      const wrist: [number, number] = [lerp(204, 146, d), lerp(176, 82, d)];
+      const head: [number, number] = [218, 100];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(80, 165, d)),
+        jointLabel: 'Shoulder abduction',
+        barPos: wrist,
+        support: 'none',
+        load: 'dumbbell',
+      };
+    }
+
+    case 'barbell-curl': {
+      const ankle: [number, number] = [174, 224];
+      const knee: [number, number] = [176, 168];
+      const hip: [number, number] = [174, 116];
+      const shoulder: [number, number] = [174, 62];
+      const elbow: [number, number] = [176, 100];
+      const wrist: [number, number] = [lerp(182, 202, d), lerp(134, 78, d)];
+      const head: [number, number] = [176, 40];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(172, 42, d)),
+        jointLabel: 'Elbow curl',
+        barPos: wrist,
+        support: 'none',
+        load: 'barbell',
+      };
+    }
+
+    case 'hammer-curl': {
+      const ankle: [number, number] = [174, 224];
+      const knee: [number, number] = [176, 168];
+      const hip: [number, number] = [174, 116];
+      const shoulder: [number, number] = [174, 62];
+      const elbow: [number, number] = [175, 100];
+      const wrist: [number, number] = [lerp(178, 198, d), lerp(134, 76, d)];
+      const head: [number, number] = [176, 40];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(172, 42, d)),
+        jointLabel: 'Elbow curl',
+        barPos: wrist,
+        support: 'none',
+        load: 'dumbbell',
+      };
+    }
+
+    case 'cable-triceps-pushdown': {
+      const ankle: [number, number] = [188, 224];
+      const knee: [number, number] = [186, 170];
+      const hip: [number, number] = [184, 118];
+      const shoulder: [number, number] = [176, 66];
+      const elbow: [number, number] = [172, 100];
+      const wrist: [number, number] = [lerp(146, 162, d), lerp(84, 132, d)];
+      const head: [number, number] = [170, 45];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(62, 176, d)),
+        jointLabel: 'Triceps extension',
+        barPos: wrist,
+        cableOrigin: [52, 30],
+        support: 'cable-mid',
+        load: 'cable-handle',
+      };
+    }
+
+    case 'skull-crusher': {
+      const ankle: [number, number] = [242, 224];
+      const knee: [number, number] = [232, 170];
+      const hip: [number, number] = [182, 166];
+      const shoulder: [number, number] = [118, 162];
+      const elbow: [number, number] = [108, 128];
+      const wrist: [number, number] = [lerp(100, 76, d), lerp(94, 138, d)];
+      const head: [number, number] = [92, 158];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 58, d)),
+        jointLabel: 'Elbow flexion',
+        barPos: wrist,
+        support: 'flat-bench',
+        load: 'barbell',
+      };
+    }
+
+    case 'front-squat': {
+      const ankle: [number, number] = [175, 224];
+      const knee: [number, number] = [lerp(178, 214, d), lerp(168, 174, d)];
+      const hip: [number, number] = [lerp(172, 148, d), lerp(116, 178, d)];
+      const shoulder: [number, number] = [lerp(176, 172, d), lerp(56, 118, d)];
+      const elbow: [number, number] = [lerp(208, 204, d), lerp(66, 128, d)];
+      const wrist: [number, number] = [lerp(188, 184, d), lerp(52, 114, d)];
+      const head: [number, number] = [lerp(178, 176, d), lerp(34, 96, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(176, 58, d)),
+        jointLabel: 'Knee angle',
+        barPos: [shoulder[0] + 12, shoulder[1] + 1],
+        support: 'none',
+        load: 'barbell',
+      };
+    }
+
+    case 'leg-press': {
+      const ankle: [number, number] = [lerp(246, 206, d), lerp(118, 146, d)];
+      const knee: [number, number] = [lerp(204, 166, d), lerp(148, 130, d)];
+      const hip: [number, number] = [146, 188];
+      const shoulder: [number, number] = [100, 144];
+      const elbow: [number, number] = [116, 176];
+      const wrist: [number, number] = [144, 182];
+      const head: [number, number] = [84, 126];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(166, 80, d)),
+        jointLabel: 'Knee angle',
+        barPos: wrist,
+        support: 'leg-press',
+        load: 'none',
+      };
+    }
+
+    case 'leg-extension': {
+      const ankle: [number, number] = [lerp(206, 256, d), lerp(212, 160, d)];
+      const knee: [number, number] = [204, 164];
+      const hip: [number, number] = [154, 166];
+      const shoulder: [number, number] = [144, 108];
+      const elbow: [number, number] = [150, 140];
+      const wrist: [number, number] = [166, 168];
+      const head: [number, number] = [146, 86];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(88, 174, d)),
+        jointLabel: 'Knee angle',
+        barPos: wrist,
+        support: 'leg-extension-machine',
+        load: 'none',
+      };
+    }
+
+    case 'walking-lunge': {
+      const ankle: [number, number] = [212, 224];
+      const knee: [number, number] = [lerp(204, 218, d), lerp(170, 176, d)];
+      const hip: [number, number] = [lerp(174, 168, d), lerp(118, 170, d)];
+      const shoulder: [number, number] = [lerp(178, 180, d), lerp(60, 112, d)];
+      const elbow: [number, number] = [lerp(178, 180, d), lerp(96, 148, d)];
+      const wrist: [number, number] = [lerp(178, 180, d), lerp(130, 182, d)];
+      const head: [number, number] = [lerp(182, 186, d), lerp(39, 91, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(168, 90, d)),
+        jointLabel: 'Front knee',
+        barPos: wrist,
+        rearKnee: [lerp(152, 138, d), lerp(170, 214, d)],
+        rearFoot: [lerp(130, 96, d), 224],
+        support: 'none',
+        load: 'dumbbell',
+      };
+    }
+
+    case 'barbell-hip-thrust': {
+      const ankle: [number, number] = [224, 224];
+      const knee: [number, number] = [lerp(208, 222, d), 170];
+      const hip: [number, number] = [lerp(166, 176, d), lerp(208, 170, d)];
+      const shoulder: [number, number] = [lerp(126, 122, d), lerp(172, 170, d)];
+      const elbow: [number, number] = [150, lerp(190, 180, d)];
+      const wrist: [number, number] = [lerp(166, 174, d), lerp(196, 162, d)];
+      const head: [number, number] = [lerp(106, 100, d), lerp(154, 166, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(112, 178, d)),
+        jointLabel: 'Hip hinge',
+        barPos: [hip[0], hip[1] - 10],
+        support: 'rear-bench',
+        load: 'barbell',
+      };
+    }
+
+    case 'lying-leg-curl': {
+      const ankle: [number, number] = [lerp(260, 196, d), lerp(164, 118, d)];
+      const knee: [number, number] = [214, 162];
+      const hip: [number, number] = [166, 160];
+      const shoulder: [number, number] = [110, 158];
+      const elbow: [number, number] = [104, 188];
+      const wrist: [number, number] = [120, 190];
+      const head: [number, number] = [86, 150];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 55, d)),
+        jointLabel: 'Knee flexion',
+        barPos: wrist,
+        support: 'leg-curl-machine',
+        load: 'none',
+      };
+    }
+
+    case 'sumo-deadlift': {
+      const ankle: [number, number] = [175, 224];
+      const knee: [number, number] = [lerp(178, 206, d), lerp(168, 178, d)];
+      const hip: [number, number] = [lerp(172, 148, d), lerp(116, 162, d)];
+      const shoulder: [number, number] = [lerp(176, 194, d), lerp(56, 112, d)];
+      const elbow: [number, number] = [lerp(178, 192, d), lerp(94, 156, d)];
+      const wrist: [number, number] = [lerp(182, 190, d), lerp(128, 206, d)];
+      const head: [number, number] = [lerp(180, 210, d), lerp(36, 96, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 82, d)),
+        jointLabel: 'Hip hinge',
+        barPos: wrist,
+        support: 'none',
+        load: 'barbell',
+      };
+    }
+
+    case 'kettlebell-swing': {
+      const ankle: [number, number] = [175, 224];
+      const knee: [number, number] = [lerp(178, 186, d), lerp(168, 172, d)];
+      const hip: [number, number] = [lerp(172, 134, d), lerp(118, 134, d)];
+      const shoulder: [number, number] = [lerp(170, 200, d), lerp(62, 110, d)];
+      const elbow: [number, number] = [lerp(204, 178, d), lerp(70, 138, d)];
+      const wrist: [number, number] = [lerp(238, 148, d), lerp(74, 162, d)];
+      const head: [number, number] = [lerp(172, 220, d), lerp(40, 100, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(176, 78, d)),
+        jointLabel: 'Hip hinge',
+        barPos: wrist,
+        support: 'none',
+        load: 'kettlebell',
+      };
+    }
+
+    case 'back-extension': {
+      const ankle: [number, number] = [100, 214];
+      const knee: [number, number] = [132, 186];
+      const hip: [number, number] = [168, 154];
+      const shoulder: [number, number] = [lerp(210, 202, d), lerp(116, 200, d)];
+      const elbow: [number, number] = [lerp(200, 178, d), lerp(142, 192, d)];
+      const wrist: [number, number] = [lerp(220, 200, d), lerp(134, 178, d)];
+      const head: [number, number] = [lerp(226, 214, d), lerp(100, 218, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(176, 90, d)),
+        jointLabel: 'Hip hinge',
+        barPos: wrist,
+        support: 'hyper-bench',
+        load: 'none',
+      };
+    }
+
+    case 'seated-calf-raise': {
+      const ankle: [number, number] = [212, lerp(214, 198, d)];
+      const knee: [number, number] = [208, lerp(172, 158, d)];
+      const hip: [number, number] = [160, 172];
+      const shoulder: [number, number] = [156, 112];
+      const elbow: [number, number] = [174, lerp(142, 136, d)];
+      const wrist: [number, number] = [196, lerp(160, 148, d)];
+      const head: [number, number] = [158, 90];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(72, 132, d)),
+        jointLabel: 'Plantarflexion',
+        barPos: wrist,
+        support: 'seated-calf-machine',
+        load: 'none',
+      };
+    }
+
+    case 'front-plank': {
+      const ankle: [number, number] = [78, 220];
+      const knee: [number, number] = [122, lerp(208, 206, d)];
+      const hip: [number, number] = [166, lerp(199, 194, d)];
+      const shoulder: [number, number] = [222, lerp(186, 183, d)];
+      const elbow: [number, number] = [224, 220];
+      const wrist: [number, number] = [256, 220];
+      const head: [number, number] = [246, lerp(178, 175, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(172, 178, d)),
+        jointLabel: 'Hip hinge',
+        barPos: wrist,
+        support: 'none',
+        load: 'none',
+      };
+    }
+
+    case 'side-plank': {
+      const ankle: [number, number] = [80, 222];
+      const knee: [number, number] = [122, lerp(207, 200, d)];
+      const hip: [number, number] = [164, lerp(198, 184, d)];
+      const shoulder: [number, number] = [216, lerp(168, 164, d)];
+      const elbow: [number, number] = [222, 218];
+      const wrist: [number, number] = [252, 220];
+      const head: [number, number] = [236, lerp(154, 150, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(166, 180, d)),
+        jointLabel: 'Hip hinge',
+        barPos: wrist,
+        support: 'none',
+        load: 'none',
+      };
+    }
+
+    case 'cable-crunch': {
+      const ankle: [number, number] = [226, 218];
+      const knee: [number, number] = [184, 222];
+      const hip: [number, number] = [194, 170];
+      const shoulder: [number, number] = [lerp(178, 146, d), lerp(116, 170, d)];
+      const elbow: [number, number] = [lerp(154, 130, d), lerp(128, 200, d)];
+      const wrist: [number, number] = [lerp(158, 118, d), lerp(100, 176, d)];
+      const head: [number, number] = [lerp(172, 126, d), lerp(94, 164, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(150, 62, d)),
+        jointLabel: 'Hip flexion',
+        barPos: wrist,
+        cableOrigin: [52, 40],
+        support: 'cable-mid',
+        load: 'cable-handle',
       };
     }
 

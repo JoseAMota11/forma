@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import express from 'express';
-import { createServer as createHttpServer } from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -22,8 +21,7 @@ const VALID_MASTERY = new Set(['learning', 'proficient', 'mastered']);
 
 async function startServer() {
   const app = express();
-  const httpServer = createHttpServer(app);
-  const PORT = Number(process.env.PORT) || 3000;
+  const PORT = 3000;
 
   app.use(express.json({ limit: '1mb' }));
 
@@ -227,10 +225,60 @@ async function startServer() {
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        // Share the app's HTTP server so HMR doesn't need a second port.
-        hmr: { server: httpServer },
+        ws: false,
+        hmr: false,
+        watch: process.env.DISABLE_HMR === 'true' ? null : undefined,
       },
       appType: 'spa',
+    });
+
+    // Prevent Vite 8's client script from opening an unreachable WebSocket on port 24678
+    // behind the single-port Cloud Run proxy when HMR is disabled.
+    app.get('/@vite/client', (_req, res) => {
+      res.type('application/javascript').send(`
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptDeps() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    decline() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (!url.startsWith('.') && !url.startsWith('/')) return url;
+  const [pathname, search] = url.split('?');
+  return pathname + '?' + queryToInject + (search ? '&' + search : '');
+}
+export class ErrorOverlay extends HTMLElement {}
+`);
     });
 
     app.use(vite.middlewares);
@@ -242,7 +290,7 @@ async function startServer() {
     });
   }
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`Forma server running on http://0.0.0.0:${PORT}`);
   });
 }

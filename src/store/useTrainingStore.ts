@@ -53,10 +53,17 @@ export interface WorkoutLogItem {
   loggedAt: string;
 }
 
+type ProgressField = 'masteryLevel' | 'isFavorite' | 'personalNotes';
+const ALL_PROGRESS_FIELDS: ProgressField[] = ['masteryLevel', 'isFavorite', 'personalNotes'];
+
 interface PendingUserUpload {
   routines: SavedRoutine[];
   workoutLogs: WorkoutLogItem[];
   progressBySlug: Record<string, ExerciseProgressItem>;
+  // Which fields of each pending progress item were changed locally (missing = all)
+  progressFields?: Record<string, ProgressField[]>;
+  // Slugs that came from guest mode: uploaded only if the server has nothing for them
+  guestSlugs?: string[];
 }
 
 function createStarterRoutines(): SavedRoutine[] {
@@ -128,43 +135,175 @@ function isSameLog(a: WorkoutLogItem, b: WorkoutLogItem): boolean {
   );
 }
 
-function extractPendingForUid(
-  routines: SavedRoutine[],
-  workoutLogs: WorkoutLogItem[],
-  progressBySlug: Record<string, ExerciseProgressItem>,
-  pendingProgressSlugs: string[],
-  existing?: PendingUserUpload
-): PendingUserUpload | null {
-  const localRoutines = routines.filter((r) => String(r.id).startsWith('local-'));
-  const localLogs = workoutLogs.filter((l) => String(l.id).startsWith('local-'));
+function isLocalId(id: number | string): boolean {
+  return String(id).startsWith('local-');
+}
 
-  const mergedRoutinesMap = new Map<string | number, SavedRoutine>();
-  for (const r of existing?.routines ?? []) mergedRoutinesMap.set(r.id, r);
-  for (const r of localRoutines) mergedRoutinesMap.set(r.id, r);
+function mergeById<T extends { id: number | string }>(...lists: T[][]): T[] {
+  const byId = new Map<number | string, T>();
+  for (const item of lists.flat()) {
+    if (!byId.has(item.id)) byId.set(item.id, item);
+  }
+  return Array.from(byId.values());
+}
 
-  const mergedLogsMap = new Map<string | number, WorkoutLogItem>();
-  for (const l of existing?.workoutLogs ?? []) mergedLogsMap.set(l.id, l);
-  for (const l of localLogs) mergedLogsMap.set(l.id, l);
+function sortLogs(logs: WorkoutLogItem[]): WorkoutLogItem[] {
+  return [...logs].sort((a, b) => new Date(b.loggedAt).getTime() - new Date(a.loggedAt).getTime());
+}
 
-  const mergedProgress: Record<string, ExerciseProgressItem> = {
-    ...(existing?.progressBySlug ?? {}),
+function withStarterFallback(routines: SavedRoutine[]): SavedRoutine[] {
+  const own = routines.filter((r) => !String(r.id).startsWith('starter-'));
+  return own.length > 0 ? own : createStarterRoutines();
+}
+
+function pickFields(
+  item: ExerciseProgressItem,
+  fields: ProgressField[]
+): Partial<ExerciseProgressItem> {
+  return Object.fromEntries(fields.map((f) => [f, item[f]]));
+}
+
+function sameFields(a: ExerciseProgressItem, b: ExerciseProgressItem, fields: ProgressField[]) {
+  return fields.every((f) => a[f] === b[f]);
+}
+
+function unionFields(a: ProgressField[], b: ProgressField[]): ProgressField[] {
+  return Array.from(new Set([...a, ...b]));
+}
+
+interface UserData {
+  progressBySlug: Record<string, ExerciseProgressItem>;
+  routines: SavedRoutine[];
+  workoutLogs: WorkoutLogItem[];
+  pendingProgressSlugs: string[];
+  pendingProgressFields: Record<string, ProgressField[]>;
+  guestProgressSlugs: string[];
+}
+
+function emptyUserData(): UserData {
+  return {
+    progressBySlug: {},
+    routines: createStarterRoutines(),
+    workoutLogs: [],
+    pendingProgressSlugs: [],
+    pendingProgressFields: {},
+    guestProgressSlugs: [],
   };
-  for (const slug of pendingProgressSlugs) {
-    if (progressBySlug[slug]) {
-      mergedProgress[slug] = progressBySlug[slug];
-    }
+}
+
+/** Everything in `data` that has not reached the server yet. */
+function extractPending(data: UserData, existing?: PendingUserUpload): PendingUserUpload | null {
+  const routines = mergeById(
+    data.routines.filter((r) => isLocalId(r.id)),
+    existing?.routines ?? []
+  );
+  const workoutLogs = mergeById(
+    data.workoutLogs.filter((l) => isLocalId(l.id)),
+    existing?.workoutLogs ?? []
+  );
+  const progressBySlug = { ...(existing?.progressBySlug ?? {}) };
+  const progressFields = { ...(existing?.progressFields ?? {}) };
+  const guestSlugs = new Set(existing?.guestSlugs ?? []);
+
+  for (const slug of data.guestProgressSlugs) {
+    if (!data.progressBySlug[slug]) continue;
+    progressBySlug[slug] = data.progressBySlug[slug];
+    guestSlugs.add(slug);
+  }
+  for (const slug of data.pendingProgressSlugs) {
+    if (!data.progressBySlug[slug]) continue;
+    progressBySlug[slug] = data.progressBySlug[slug];
+    progressFields[slug] = data.pendingProgressFields[slug] ?? ALL_PROGRESS_FIELDS;
+    guestSlugs.delete(slug);
   }
 
-  const nextRoutines = Array.from(mergedRoutinesMap.values());
-  const nextLogs = Array.from(mergedLogsMap.values());
-  const hasAny =
-    nextRoutines.length > 0 || nextLogs.length > 0 || Object.keys(mergedProgress).length > 0;
+  if (!routines.length && !workoutLogs.length && !Object.keys(progressBySlug).length) {
+    return null;
+  }
+  return { routines, workoutLogs, progressBySlug, progressFields, guestSlugs: [...guestSlugs] };
+}
 
-  if (!hasAny) return null;
+/** Puts a user's stashed (not yet uploaded) items back into their visible data. */
+function restorePending(data: UserData, stash: PendingUserUpload): UserData {
+  const progressBySlug = { ...data.progressBySlug };
+  const pending = new Set(data.pendingProgressSlugs);
+  const guest = new Set(data.guestProgressSlugs);
+  const fields = { ...data.pendingProgressFields };
+
+  for (const [slug, item] of Object.entries(stash.progressBySlug)) {
+    if (stash.guestSlugs?.includes(slug)) {
+      if (!progressBySlug[slug]) {
+        progressBySlug[slug] = item;
+        guest.add(slug);
+      }
+      continue;
+    }
+    const changed = stash.progressFields?.[slug] ?? ALL_PROGRESS_FIELDS;
+    progressBySlug[slug] = { ...(progressBySlug[slug] ?? item), ...pickFields(item, changed) };
+    fields[slug] = unionFields(fields[slug] ?? [], changed);
+    pending.add(slug);
+    guest.delete(slug);
+  }
+
   return {
-    routines: nextRoutines,
-    workoutLogs: nextLogs,
-    progressBySlug: mergedProgress,
+    progressBySlug,
+    routines: mergeById(stash.routines, data.routines),
+    workoutLogs: sortLogs(mergeById(stash.workoutLogs, data.workoutLogs)),
+    pendingProgressSlugs: [...pending],
+    pendingProgressFields: fields,
+    guestProgressSlugs: [...guest],
+  };
+}
+
+// Bumped whenever the signed-in account changes, so older syncs stop uploading
+let sessionId = 0;
+// Syncs run one at a time so the same pending item is never uploaded twice
+let syncQueue: Promise<void> = Promise.resolve();
+let scheduledSync: { session: number; promise: Promise<void> } | null = null;
+// Server ids deleted in this tab, so an older server snapshot cannot bring them back
+const deletedKeys = new Set<string>();
+
+async function requestJson(url: string, init?: RequestInit) {
+  const res = await authFetch(url, init);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+function toRoutine(
+  r: { id: number; name: string; focus: string; exercisesJson?: string; createdAt?: string },
+  exercises?: RoutineExerciseItem[]
+): SavedRoutine {
+  let parsed: RoutineExerciseItem[] = exercises ?? [];
+  if (!exercises) {
+    try {
+      const raw = JSON.parse(r.exercisesJson ?? '[]');
+      if (Array.isArray(raw)) parsed = raw;
+    } catch {
+      parsed = [];
+    }
+  }
+  return { id: r.id, name: r.name, focus: r.focus, exercises: parsed, createdAt: r.createdAt };
+}
+
+function toLog(l: WorkoutLogItem): WorkoutLogItem {
+  return {
+    id: l.id,
+    exerciseSlug: l.exerciseSlug,
+    weightKg: Number(l.weightKg),
+    reps: Number(l.reps),
+    sets: Number(l.sets),
+    rpe: Number(l.rpe),
+    notes: l.notes ?? '',
+    loggedAt: l.loggedAt,
+  };
+}
+
+function toProgress(row: ExerciseProgressItem): ExerciseProgressItem {
+  return {
+    exerciseSlug: row.exerciseSlug,
+    masteryLevel: row.masteryLevel || 'learning',
+    isFavorite: Boolean(row.isFavorite),
+    personalNotes: row.personalNotes ?? '',
   };
 }
 
@@ -187,6 +326,8 @@ interface TrainingState {
   // Account Ownership & Pending Offline Uploads
   ownerUid: string | null;
   pendingProgressSlugs: string[];
+  pendingProgressFields: Record<string, ProgressField[]>;
+  guestProgressSlugs: string[];
   pendingByUid: Record<string, PendingUserUpload>;
 
   // User Training Data (Zustand persisted + Cloud SQL synced when authenticated)
@@ -242,7 +383,282 @@ interface TrainingState {
 
 export const useTrainingStore = create<TrainingState>()(
   persist(
-    (set, get) => ({
+    (set, get) => {
+      /** Adds an unsynced item for a user who is no longer the visible one. */
+      const stashForUid = (uid: string, extra: Partial<UserData>) =>
+        set((state) => {
+          const stash = extractPending(
+            { ...emptyUserData(), routines: [], ...extra },
+            state.pendingByUid[uid]
+          );
+          return stash ? { pendingByUid: { ...state.pendingByUid, [uid]: stash } } : {};
+        });
+
+      const markProgressPending = (slug: string, fields: ProgressField[]) =>
+        set((state) => ({
+          pendingProgressSlugs: state.pendingProgressSlugs.includes(slug)
+            ? state.pendingProgressSlugs
+            : [...state.pendingProgressSlugs, slug],
+          pendingProgressFields: {
+            ...state.pendingProgressFields,
+            [slug]: unionFields(state.pendingProgressFields[slug] ?? [], fields),
+          },
+          guestProgressSlugs: state.guestProgressSlugs.filter((s) => s !== slug),
+        }));
+
+      /** Clears the pending mark, unless the item changed again while it was uploading. */
+      const commitProgress = (
+        uid: string,
+        slug: string,
+        sent: ExerciseProgressItem,
+        fields: ProgressField[]
+      ) =>
+        set((state) => {
+          const patch: Partial<TrainingState> = {};
+          const stash = state.pendingByUid[uid];
+          if (stash?.progressBySlug[slug] && sameFields(stash.progressBySlug[slug], sent, fields)) {
+            const progressBySlug = { ...stash.progressBySlug };
+            delete progressBySlug[slug];
+            patch.pendingByUid = { ...state.pendingByUid, [uid]: { ...stash, progressBySlug } };
+          }
+          const current = state.progressBySlug[slug];
+          if (state.ownerUid === uid && current && sameFields(current, sent, fields)) {
+            const pendingProgressFields = { ...state.pendingProgressFields };
+            delete pendingProgressFields[slug];
+            patch.pendingProgressFields = pendingProgressFields;
+            patch.pendingProgressSlugs = state.pendingProgressSlugs.filter((s) => s !== slug);
+            patch.guestProgressSlugs = state.guestProgressSlugs.filter((s) => s !== slug);
+          }
+          return patch;
+        });
+
+      /** Swaps an uploaded local item for its server copy, wherever it currently lives. */
+      const commitUpload = async <K extends 'routines' | 'workoutLogs'>(
+        uid: string,
+        session: number,
+        key: K,
+        localId: number | string,
+        saved: TrainingState[K][number]
+      ) => {
+        const stash = get().pendingByUid[uid];
+        if (stash) {
+          set((state) => ({
+            pendingByUid: {
+              ...state.pendingByUid,
+              [uid]: { ...stash, [key]: stash[key].filter((i) => i.id !== localId) },
+            },
+          }));
+        }
+        if (get().ownerUid !== uid) return;
+        const list = get()[key] as { id: number | string }[];
+        if (list.some((i) => i.id === localId)) {
+          set({
+            [key]: list.map((i) => (i.id === localId ? saved : i)),
+          } as unknown as Partial<TrainingState>);
+        } else if (session === sessionId) {
+          // The user deleted it while it was uploading
+          const path = key === 'routines' ? 'routines' : 'workout-logs';
+          deletedKeys.add(`${key}:${saved.id}`);
+          await requestJson(`/api/${path}/${saved.id}`, { method: 'DELETE' });
+        }
+      };
+
+      const runSync = async (uid: string, session: number) => {
+        const isStale = () => session !== sessionId;
+        if (isStale()) return;
+        const atStart = get();
+
+        try {
+          const data = await requestJson('/api/training-state');
+          if (isStale()) return;
+
+          const serverProgress: Record<string, ExerciseProgressItem> = {};
+          for (const row of data.progress ?? []) {
+            serverProgress[row.exerciseSlug] = toProgress(row);
+          }
+          const serverRoutines: SavedRoutine[] = (data.routines ?? [])
+            .map((r: Parameters<typeof toRoutine>[0]) => toRoutine(r))
+            .filter((r: SavedRoutine) => !deletedKeys.has(`routines:${r.id}`));
+          const serverLogs: WorkoutLogItem[] = (data.workoutLogs ?? [])
+            .map(toLog)
+            .filter((l: WorkoutLogItem) => !deletedKeys.has(`workoutLogs:${l.id}`));
+
+          // Merge into the CURRENT state, which may have changed during the request
+          set((state) => {
+            const progressBySlug = { ...serverProgress };
+            const guest = state.guestProgressSlugs.filter(
+              (slug) => !serverProgress[slug] && state.progressBySlug[slug]
+            );
+            for (const [slug, item] of Object.entries(state.progressBySlug)) {
+              if (guest.includes(slug)) {
+                progressBySlug[slug] = item;
+              } else if (state.pendingProgressSlugs.includes(slug)) {
+                const fields = state.pendingProgressFields[slug] ?? ALL_PROGRESS_FIELDS;
+                progressBySlug[slug] = {
+                  ...(serverProgress[slug] ?? item),
+                  ...pickFields(item, fields),
+                };
+              } else if (item !== atStart.progressBySlug[slug]) {
+                progressBySlug[slug] = item;
+              }
+            }
+
+            const addedSince = <T extends { id: number | string }>(now: T[], before: T[]) =>
+              now.filter((i) => typeof i.id === 'number' && !before.some((b) => b.id === i.id));
+
+            // Drop local copies the server already has (e.g. the response was lost)
+            const signatures = new Set(serverRoutines.map(routineSignature));
+            const localRoutines = state.routines.filter(
+              (r) => isLocalId(r.id) && !signatures.has(routineSignature(r))
+            );
+            const localLogs = state.workoutLogs.filter(
+              (l) => isLocalId(l.id) && !serverLogs.some((s) => isSameLog(s, l))
+            );
+
+            return {
+              progressBySlug,
+              guestProgressSlugs: guest,
+              routines: withStarterFallback(
+                mergeById(localRoutines, addedSince(state.routines, atStart.routines), serverRoutines)
+              ),
+              workoutLogs: sortLogs(
+                mergeById(localLogs, addedSince(state.workoutLogs, atStart.workoutLogs), serverLogs)
+              ),
+            };
+          });
+
+          let failed = false;
+
+          for (const slug of [...get().guestProgressSlugs, ...get().pendingProgressSlugs]) {
+            if (isStale()) return;
+            const item = get().progressBySlug[slug];
+            if (!item) continue;
+            const fields = get().pendingProgressFields[slug] ?? ALL_PROGRESS_FIELDS;
+            try {
+              await requestJson('/api/exercise-progress', {
+                method: 'POST',
+                body: JSON.stringify({ exerciseSlug: slug, ...pickFields(item, fields) }),
+              });
+              commitProgress(uid, slug, item, fields);
+            } catch {
+              failed = true;
+            }
+          }
+
+          for (const local of get().routines.filter((r) => isLocalId(r.id))) {
+            if (isStale()) return;
+            if (!get().routines.some((r) => r.id === local.id)) continue;
+            try {
+              const { routine } = await requestJson('/api/routines', {
+                method: 'POST',
+                body: JSON.stringify({
+                  name: local.name,
+                  focus: local.focus,
+                  exercises: local.exercises,
+                }),
+              });
+              await commitUpload(uid, session, 'routines', local.id, toRoutine(routine, local.exercises));
+            } catch {
+              failed = true;
+            }
+          }
+
+          for (const local of get().workoutLogs.filter((l) => isLocalId(l.id))) {
+            if (isStale()) return;
+            if (!get().workoutLogs.some((l) => l.id === local.id)) continue;
+            const { id: _localId, ...entry } = local;
+            try {
+              const { log } = await requestJson('/api/workout-logs', {
+                method: 'POST',
+                body: JSON.stringify(entry),
+              });
+              await commitUpload(uid, session, 'workoutLogs', local.id, toLog(log));
+            } catch {
+              failed = true;
+            }
+          }
+
+          if (!isStale()) set({ syncError: failed ? 'syncFailed' : null });
+        } catch (err) {
+          if (isStale()) return;
+          set({ syncError: isBrowserOffline() ? null : 'syncFailed' });
+          if (!isNetworkFailure(err)) {
+            console.error('Training state sync failed:', err);
+          }
+        }
+      };
+
+      /** Applies a progress change locally and sends it to the server when signed in. */
+      const updateProgress = async (
+        slug: string,
+        change: Partial<Pick<ExerciseProgressItem, ProgressField>>,
+        isSignedIn: boolean,
+        errorKey: SyncErrorKey
+      ): Promise<SaveResult> => {
+        const previous = get().progressBySlug[slug];
+        const next: ExerciseProgressItem = {
+          ...(previous ?? {
+            exerciseSlug: slug,
+            masteryLevel: 'learning' as MasteryLevel,
+            isFavorite: false,
+            personalNotes: '',
+          }),
+          ...change,
+        };
+        set((state) => ({ progressBySlug: { ...state.progressBySlug, [slug]: next } }));
+
+        const uid = get().ownerUid;
+        if (!isSignedIn || !uid) return 'saved';
+
+        // Include earlier changes to this exercise that are still waiting to upload
+        const unsent = get().guestProgressSlugs.includes(slug)
+          ? ALL_PROGRESS_FIELDS
+          : get().pendingProgressSlugs.includes(slug)
+            ? (get().pendingProgressFields[slug] ?? ALL_PROGRESS_FIELDS)
+            : [];
+        const fields = unionFields(unsent, Object.keys(change) as ProgressField[]);
+
+        const queue = (): SaveResult => {
+          if (get().ownerUid === uid) {
+            markProgressPending(slug, fields);
+          } else {
+            stashForUid(uid, {
+              progressBySlug: { [slug]: next },
+              pendingProgressSlugs: [slug],
+              pendingProgressFields: { [slug]: fields },
+            });
+          }
+          return 'queued';
+        };
+        const fail = (): SaveResult => {
+          set((state) => {
+            if (state.ownerUid !== uid || state.progressBySlug[slug] !== next) {
+              return { syncError: errorKey };
+            }
+            const progressBySlug = { ...state.progressBySlug };
+            if (previous) progressBySlug[slug] = previous;
+            else delete progressBySlug[slug];
+            return { progressBySlug, syncError: errorKey };
+          });
+          return 'error';
+        };
+
+        if (isBrowserOffline()) return queue();
+        try {
+          const res = await authFetch('/api/exercise-progress', {
+            method: 'POST',
+            body: JSON.stringify({ exerciseSlug: slug, ...pickFields(next, fields) }),
+          });
+          if (!res.ok) return fail();
+          commitProgress(uid, slug, next, fields);
+          set({ syncError: null });
+          return 'saved';
+        } catch (err) {
+          return isNetworkFailure(err) ? queue() : fail();
+        }
+      };
+
+      return {
       activeTab: 'atlas',
       activeExerciseSlug: null,
       theme: 'dark',
@@ -258,6 +674,8 @@ export const useTrainingStore = create<TrainingState>()(
 
       ownerUid: null,
       pendingProgressSlugs: [],
+      pendingProgressFields: {},
+      guestProgressSlugs: [],
       pendingByUid: {},
 
       progressBySlug: {},
@@ -363,531 +781,90 @@ export const useTrainingStore = create<TrainingState>()(
       setSyncError: (syncError) => set({ syncError }),
       clearSyncError: () => set({ syncError: null }),
 
-      clearUserDataOnSignOut: () =>
+      clearUserDataOnSignOut: () => {
+        const uid = get().ownerUid;
+        if (uid === null) {
+          set({ syncError: null });
+          return;
+        }
+        sessionId += 1;
         set((state) => {
-          if (state.ownerUid === null) {
-            return { syncError: null };
-          }
-          const nextPendingByUid = { ...state.pendingByUid };
-          const stashed = extractPendingForUid(
-            state.routines,
-            state.workoutLogs,
-            state.progressBySlug,
-            state.pendingProgressSlugs,
-            nextPendingByUid[state.ownerUid]
-          );
-          if (stashed) {
-            nextPendingByUid[state.ownerUid] = stashed;
-          } else {
-            delete nextPendingByUid[state.ownerUid];
-          }
-
+          const pendingByUid = { ...state.pendingByUid };
+          const stash = extractPending(state, pendingByUid[uid]);
+          if (stash) pendingByUid[uid] = stash;
+          else delete pendingByUid[uid];
           return {
+            ...emptyUserData(),
             ownerUid: null,
-            progressBySlug: {},
-            routines: createStarterRoutines(),
-            workoutLogs: [],
             draftRoutineExercises: [],
-            pendingProgressSlugs: [],
-            pendingByUid: nextPendingByUid,
+            pendingByUid,
+            isSyncing: false,
             syncError: null,
           };
-        }),
-
-      syncFromServer: async (uid: string) => {
-        if (get().isSyncing) return;
-
-        // Isolate previous user's cached state before syncing a different account
-        const initialState = get();
-        let nextPendingByUid = { ...initialState.pendingByUid };
-        const wasDifferentUser = initialState.ownerUid !== null && initialState.ownerUid !== uid;
-        const wasGuest = initialState.ownerUid === null;
-
-        if (wasDifferentUser && initialState.ownerUid) {
-          const prevStashed = extractPendingForUid(
-            initialState.routines,
-            initialState.workoutLogs,
-            initialState.progressBySlug,
-            initialState.pendingProgressSlugs,
-            nextPendingByUid[initialState.ownerUid]
-          );
-          if (prevStashed) {
-            nextPendingByUid[initialState.ownerUid] = prevStashed;
-          } else {
-            delete nextPendingByUid[initialState.ownerUid];
-          }
-        }
-
-        // Gather local items eligible to upload for this uid
-        const stashedForUid = nextPendingByUid[uid];
-        const localRoutinesMap = new Map<string | number, SavedRoutine>();
-        const localLogsMap = new Map<string | number, WorkoutLogItem>();
-        const localProgressCandidates: Record<string, ExerciseProgressItem> = {};
-        const explicitPendingSlugs = new Set<string>();
-
-        if (stashedForUid) {
-          for (const r of stashedForUid.routines) localRoutinesMap.set(r.id, r);
-          for (const l of stashedForUid.workoutLogs) localLogsMap.set(l.id, l);
-          for (const [slug, item] of Object.entries(stashedForUid.progressBySlug)) {
-            localProgressCandidates[slug] = item;
-            explicitPendingSlugs.add(slug);
-          }
-        }
-
-        if (!wasDifferentUser) {
-          for (const r of initialState.routines) {
-            if (String(r.id).startsWith('local-')) localRoutinesMap.set(r.id, r);
-          }
-          for (const l of initialState.workoutLogs) {
-            if (String(l.id).startsWith('local-')) localLogsMap.set(l.id, l);
-          }
-          if (wasGuest) {
-            for (const [slug, item] of Object.entries(initialState.progressBySlug)) {
-              localProgressCandidates[slug] = item;
-            }
-          } else {
-            for (const slug of initialState.pendingProgressSlugs) {
-              if (initialState.progressBySlug[slug]) {
-                localProgressCandidates[slug] = initialState.progressBySlug[slug];
-                explicitPendingSlugs.add(slug);
-              }
-            }
-          }
-        }
-
-        // Immediately clear previous user's visible data if switching accounts
-        if (wasDifferentUser) {
-          set({
-            ownerUid: uid,
-            progressBySlug: stashedForUid?.progressBySlug ?? {},
-            routines:
-              stashedForUid && stashedForUid.routines.length > 0
-                ? stashedForUid.routines
-                : createStarterRoutines(),
-            workoutLogs: stashedForUid?.workoutLogs ?? [],
-            draftRoutineExercises: [],
-            pendingProgressSlugs: Object.keys(stashedForUid?.progressBySlug ?? {}),
-            pendingByUid: nextPendingByUid,
-            isSyncing: true,
-            syncError: null,
-          });
-        } else {
-          set({ isSyncing: true, syncError: null });
-        }
-
-        try {
-          const res = await authFetch('/api/training-state');
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
-          }
-          const data = await res.json();
-
-          const serverProgressMap: Record<string, ExerciseProgressItem> = {};
-          for (const row of data.progress ?? []) {
-            serverProgressMap[row.exerciseSlug] = {
-              exerciseSlug: row.exerciseSlug,
-              masteryLevel: (row.masteryLevel as MasteryLevel) || 'learning',
-              isFavorite: Boolean(row.isFavorite),
-              personalNotes: row.personalNotes ?? '',
-            };
-          }
-
-          const serverRoutines: SavedRoutine[] = (data.routines ?? []).map(
-            (r: { id: number; name: string; focus: string; exercisesJson: string; createdAt?: string }) => {
-              let parsed: RoutineExerciseItem[] = [];
-              try {
-                const raw = JSON.parse(r.exercisesJson);
-                if (Array.isArray(raw)) parsed = raw;
-              } catch {
-                parsed = [];
-              }
-              return {
-                id: r.id,
-                name: r.name,
-                focus: r.focus,
-                exercises: parsed,
-                createdAt: r.createdAt,
-              };
-            }
-          );
-
-          const serverLogs: WorkoutLogItem[] = (data.workoutLogs ?? []).map(
-            (l: {
-              id: number;
-              exerciseSlug: string;
-              weightKg: number;
-              reps: number;
-              sets: number;
-              rpe: number;
-              notes: string;
-              loggedAt: string;
-            }) => ({
-              id: l.id,
-              exerciseSlug: l.exerciseSlug,
-              weightKg: Number(l.weightKg),
-              reps: Number(l.reps),
-              sets: Number(l.sets),
-              rpe: Number(l.rpe),
-              notes: l.notes ?? '',
-              loggedAt: l.loggedAt,
-            })
-          );
-
-          let hadPartialError = false;
-
-          // 1. Upload progress that only exists locally or was modified offline
-          const remainingPendingProgress: Record<string, ExerciseProgressItem> = {};
-          const remainingPendingSlugs: string[] = [];
-
-          for (const [slug, item] of Object.entries(localProgressCandidates)) {
-            const existsOnServer = Boolean(serverProgressMap[slug]);
-            const shouldUpload = explicitPendingSlugs.has(slug) || !existsOnServer;
-            if (!shouldUpload) continue;
-
-            try {
-              const upRes = await authFetch('/api/exercise-progress', {
-                method: 'POST',
-                body: JSON.stringify({
-                  exerciseSlug: slug,
-                  masteryLevel: item.masteryLevel,
-                  isFavorite: item.isFavorite,
-                  personalNotes: item.personalNotes.slice(0, 1000),
-                }),
-              });
-              if (!upRes.ok) throw new Error(`HTTP ${upRes.status}`);
-              const upData = await upRes.json();
-              const row = upData.progress;
-              if (row) {
-                serverProgressMap[slug] = {
-                  exerciseSlug: row.exerciseSlug,
-                  masteryLevel: (row.masteryLevel as MasteryLevel) || 'learning',
-                  isFavorite: Boolean(row.isFavorite),
-                  personalNotes: row.personalNotes ?? '',
-                };
-              } else {
-                serverProgressMap[slug] = item;
-              }
-            } catch {
-              hadPartialError = true;
-              remainingPendingProgress[slug] = item;
-              remainingPendingSlugs.push(slug);
-            }
-          }
-
-          // 2. Upload local routines (avoiding duplicates already on server)
-          const existingRoutineSigs = new Set(serverRoutines.map(routineSignature));
-          const uploadedServerRoutines: SavedRoutine[] = [];
-          const remainingLocalRoutines: SavedRoutine[] = [];
-
-          for (const localRoutine of localRoutinesMap.values()) {
-            const sig = routineSignature(localRoutine);
-            if (existingRoutineSigs.has(sig)) continue;
-
-            try {
-              const upRes = await authFetch('/api/routines', {
-                method: 'POST',
-                body: JSON.stringify({
-                  name: localRoutine.name,
-                  focus: localRoutine.focus,
-                  exercises: localRoutine.exercises,
-                }),
-              });
-              if (!upRes.ok) throw new Error(`HTTP ${upRes.status}`);
-              const { routine } = await upRes.json();
-              const saved: SavedRoutine = {
-                id: routine.id,
-                name: routine.name,
-                focus: routine.focus,
-                exercises: localRoutine.exercises,
-                createdAt: routine.createdAt,
-              };
-              uploadedServerRoutines.push(saved);
-              existingRoutineSigs.add(sig);
-            } catch {
-              hadPartialError = true;
-              remainingLocalRoutines.push(localRoutine);
-            }
-          }
-
-          // 3. Upload local workout logs preserving original loggedAt (avoiding duplicates)
-          const uploadedServerLogs: WorkoutLogItem[] = [];
-          const remainingLocalLogs: WorkoutLogItem[] = [];
-
-          for (const localLog of localLogsMap.values()) {
-            const alreadyOnServer =
-              serverLogs.some((s) => isSameLog(s, localLog)) ||
-              uploadedServerLogs.some((u) => isSameLog(u, localLog));
-            if (alreadyOnServer) continue;
-
-            try {
-              const upRes = await authFetch('/api/workout-logs', {
-                method: 'POST',
-                body: JSON.stringify({
-                  exerciseSlug: localLog.exerciseSlug,
-                  weightKg: localLog.weightKg,
-                  reps: localLog.reps,
-                  sets: localLog.sets,
-                  rpe: localLog.rpe,
-                  notes: localLog.notes,
-                  loggedAt: localLog.loggedAt,
-                }),
-              });
-              if (!upRes.ok) throw new Error(`HTTP ${upRes.status}`);
-              const { log } = await upRes.json();
-              uploadedServerLogs.push({
-                id: log.id,
-                exerciseSlug: log.exerciseSlug,
-                weightKg: Number(log.weightKg),
-                reps: Number(log.reps),
-                sets: Number(log.sets),
-                rpe: Number(log.rpe),
-                notes: log.notes ?? '',
-                loggedAt: log.loggedAt,
-              });
-            } catch {
-              hadPartialError = true;
-              remainingLocalLogs.push(localLog);
-            }
-          }
-
-          // Merge without duplicates
-          const routineById = new Map<number | string, SavedRoutine>();
-          for (const r of [...remainingLocalRoutines, ...uploadedServerRoutines, ...serverRoutines]) {
-            if (!routineById.has(r.id)) routineById.set(r.id, r);
-          }
-          const mergedRoutines = Array.from(routineById.values());
-
-          const logById = new Map<number | string, WorkoutLogItem>();
-          for (const l of [...remainingLocalLogs, ...uploadedServerLogs, ...serverLogs]) {
-            if (!logById.has(l.id)) logById.set(l.id, l);
-          }
-          const mergedLogs = Array.from(logById.values()).sort(
-            (a, b) => new Date(b.loggedAt).getTime() - new Date(a.loggedAt).getTime()
-          );
-
-          delete nextPendingByUid[uid];
-
-          set({
-            ownerUid: uid,
-            progressBySlug: { ...serverProgressMap, ...remainingPendingProgress },
-            routines: mergedRoutines.length > 0 ? mergedRoutines : createStarterRoutines(),
-            workoutLogs: mergedLogs,
-            pendingProgressSlugs: remainingPendingSlugs,
-            pendingByUid: nextPendingByUid,
-            isSyncing: false,
-            syncError: hadPartialError ? 'syncFailed' : null,
-          });
-        } catch (err) {
-          set({
-            ownerUid: uid,
-            pendingByUid: nextPendingByUid,
-            isSyncing: false,
-            syncError: isBrowserOffline() ? null : 'syncFailed',
-          });
-          if (!isNetworkFailure(err)) {
-            console.error('Training state sync failed:', err);
-          }
-        }
+        });
       },
 
-      toggleFavorite: async (slug, isSignedIn) => {
-        const previous = get().progressBySlug[slug];
-        const current = previous ?? {
-          exerciseSlug: slug,
-          masteryLevel: 'learning' as MasteryLevel,
-          isFavorite: false,
-          personalNotes: '',
-        };
-        const nextFav = !current.isFavorite;
-        set((state) => ({
-          progressBySlug: {
-            ...state.progressBySlug,
-            [slug]: { ...current, isFavorite: nextFav },
-          },
-        }));
+      syncFromServer: (uid: string) => {
+        const owner = get().ownerUid;
+        // Switching accounts without an explicit sign-out: set the old data aside first
+        if (owner !== null && owner !== uid) get().clearUserDataOnSignOut();
 
-        if (!isSignedIn) return 'saved';
+        // Take ownership right away, so nothing is lost if the request below fails
+        set((state) => {
+          const pendingByUid = { ...state.pendingByUid };
+          let data: UserData = {
+            progressBySlug: state.progressBySlug,
+            routines: state.routines,
+            workoutLogs: state.workoutLogs,
+            pendingProgressSlugs: state.pendingProgressSlugs,
+            pendingProgressFields: state.pendingProgressFields,
+            guestProgressSlugs:
+              state.ownerUid === null
+                ? Object.keys(state.progressBySlug)
+                : state.guestProgressSlugs,
+          };
+          const stash = pendingByUid[uid];
+          if (stash) data = restorePending(data, stash);
+          delete pendingByUid[uid];
+          return { ...data, ownerUid: uid, pendingByUid };
+        });
 
-        if (isBrowserOffline()) {
-          set((state) => ({
-            pendingProgressSlugs: state.pendingProgressSlugs.includes(slug)
-              ? state.pendingProgressSlugs
-              : [...state.pendingProgressSlugs, slug],
-          }));
-          return 'queued';
-        }
+        if (scheduledSync?.session === sessionId) return scheduledSync.promise;
 
-        try {
-          const res = await authFetch('/api/exercise-progress', {
-            method: 'POST',
-            body: JSON.stringify({ exerciseSlug: slug, isFavorite: nextFav }),
+        const session = sessionId;
+        set({ isSyncing: true, syncError: null });
+        const promise = syncQueue
+          .then(() => runSync(uid, session))
+          .finally(() => {
+            if (scheduledSync?.promise !== promise) return;
+            scheduledSync = null;
+            set({ isSyncing: false });
           });
-          if (!res.ok) {
-            set((state) => {
-              const nextMap = { ...state.progressBySlug };
-              if (previous) nextMap[slug] = previous;
-              else delete nextMap[slug];
-              return { progressBySlug: nextMap, syncError: 'favoriteFailed' };
-            });
-            return 'error';
-          }
-          set((state) => ({
-            pendingProgressSlugs: state.pendingProgressSlugs.filter((s) => s !== slug),
-            syncError: null,
-          }));
-          return 'saved';
-        } catch (err) {
-          if (isNetworkFailure(err)) {
-            set((state) => ({
-              pendingProgressSlugs: state.pendingProgressSlugs.includes(slug)
-                ? state.pendingProgressSlugs
-                : [...state.pendingProgressSlugs, slug],
-            }));
-            return 'queued';
-          }
-          set((state) => {
-            const nextMap = { ...state.progressBySlug };
-            if (previous) nextMap[slug] = previous;
-            else delete nextMap[slug];
-            return { progressBySlug: nextMap, syncError: 'favoriteFailed' };
-          });
-          return 'error';
-        }
+        scheduledSync = { session, promise };
+        syncQueue = promise.catch(() => {});
+        return promise;
       },
 
-      setMastery: async (slug, masteryLevel, isSignedIn) => {
-        const previous = get().progressBySlug[slug];
-        const current = previous ?? {
-          exerciseSlug: slug,
-          masteryLevel: 'learning' as MasteryLevel,
-          isFavorite: false,
-          personalNotes: '',
-        };
-        set((state) => ({
-          progressBySlug: {
-            ...state.progressBySlug,
-            [slug]: { ...current, masteryLevel },
-          },
-        }));
+      toggleFavorite: (slug, isSignedIn) =>
+        updateProgress(
+          slug,
+          { isFavorite: !get().progressBySlug[slug]?.isFavorite },
+          isSignedIn,
+          'favoriteFailed'
+        ),
 
-        if (!isSignedIn) return 'saved';
+      setMastery: (slug, masteryLevel, isSignedIn) =>
+        updateProgress(slug, { masteryLevel }, isSignedIn, 'masteryFailed'),
 
-        if (isBrowserOffline()) {
-          set((state) => ({
-            pendingProgressSlugs: state.pendingProgressSlugs.includes(slug)
-              ? state.pendingProgressSlugs
-              : [...state.pendingProgressSlugs, slug],
-          }));
-          return 'queued';
-        }
-
-        try {
-          const res = await authFetch('/api/exercise-progress', {
-            method: 'POST',
-            body: JSON.stringify({ exerciseSlug: slug, masteryLevel }),
-          });
-          if (!res.ok) {
-            set((state) => {
-              const nextMap = { ...state.progressBySlug };
-              if (previous) nextMap[slug] = previous;
-              else delete nextMap[slug];
-              return { progressBySlug: nextMap, syncError: 'masteryFailed' };
-            });
-            return 'error';
-          }
-          set((state) => ({
-            pendingProgressSlugs: state.pendingProgressSlugs.filter((s) => s !== slug),
-            syncError: null,
-          }));
-          return 'saved';
-        } catch (err) {
-          if (isNetworkFailure(err)) {
-            set((state) => ({
-              pendingProgressSlugs: state.pendingProgressSlugs.includes(slug)
-                ? state.pendingProgressSlugs
-                : [...state.pendingProgressSlugs, slug],
-            }));
-            return 'queued';
-          }
-          set((state) => {
-            const nextMap = { ...state.progressBySlug };
-            if (previous) nextMap[slug] = previous;
-            else delete nextMap[slug];
-            return { progressBySlug: nextMap, syncError: 'masteryFailed' };
-          });
-          return 'error';
-        }
-      },
-
-      savePersonalNotes: async (slug, rawNotes, isSignedIn) => {
-        const personalNotes = rawNotes.slice(0, 1000);
-        const previous = get().progressBySlug[slug];
-        const current = previous ?? {
-          exerciseSlug: slug,
-          masteryLevel: 'learning' as MasteryLevel,
-          isFavorite: false,
-          personalNotes: '',
-        };
-        set((state) => ({
-          progressBySlug: {
-            ...state.progressBySlug,
-            [slug]: { ...current, personalNotes },
-          },
-        }));
-
-        if (!isSignedIn) return 'saved';
-
-        if (isBrowserOffline()) {
-          set((state) => ({
-            pendingProgressSlugs: state.pendingProgressSlugs.includes(slug)
-              ? state.pendingProgressSlugs
-              : [...state.pendingProgressSlugs, slug],
-          }));
-          return 'queued';
-        }
-
-        try {
-          const res = await authFetch('/api/exercise-progress', {
-            method: 'POST',
-            body: JSON.stringify({ exerciseSlug: slug, personalNotes }),
-          });
-          if (!res.ok) {
-            set((state) => {
-              const nextMap = { ...state.progressBySlug };
-              if (previous) nextMap[slug] = previous;
-              else delete nextMap[slug];
-              return { progressBySlug: nextMap, syncError: 'notesFailed' };
-            });
-            return 'error';
-          }
-          set((state) => ({
-            pendingProgressSlugs: state.pendingProgressSlugs.filter((s) => s !== slug),
-            syncError: null,
-          }));
-          return 'saved';
-        } catch (err) {
-          if (isNetworkFailure(err)) {
-            set((state) => ({
-              pendingProgressSlugs: state.pendingProgressSlugs.includes(slug)
-                ? state.pendingProgressSlugs
-                : [...state.pendingProgressSlugs, slug],
-            }));
-            return 'queued';
-          }
-          set((state) => {
-            const nextMap = { ...state.progressBySlug };
-            if (previous) nextMap[slug] = previous;
-            else delete nextMap[slug];
-            return { progressBySlug: nextMap, syncError: 'notesFailed' };
-          });
-          return 'error';
-        }
-      },
+      savePersonalNotes: (slug, notes, isSignedIn) =>
+        updateProgress(slug, { personalNotes: notes.slice(0, 1000) }, isSignedIn, 'notesFailed'),
 
       saveRoutine: async (name, focus, isSignedIn) => {
         const exercises = get().draftRoutineExercises;
         const cleanName = name.trim();
         if (!cleanName || exercises.length === 0) return 'error';
+
+        const uid = get().ownerUid;
 
         const saveLocallyPending = () => {
           const localRoutine: SavedRoutine = {
@@ -897,6 +874,10 @@ export const useTrainingStore = create<TrainingState>()(
             exercises,
             createdAt: new Date().toISOString(),
           };
+          if (uid && get().ownerUid !== uid) {
+            stashForUid(uid, { routines: [localRoutine] });
+            return;
+          }
           set((state) => ({
             routines: [
               localRoutine,
@@ -944,8 +925,12 @@ export const useTrainingStore = create<TrainingState>()(
             exercises,
             createdAt: routine.createdAt,
           };
+          if (get().ownerUid !== uid) return 'saved';
           set((state) => ({
-            routines: [saved, ...state.routines.filter((r) => !String(r.id).startsWith('starter-'))],
+            routines: mergeById(
+              [saved],
+              state.routines.filter((r) => !String(r.id).startsWith('starter-'))
+            ),
             draftRoutineExercises: [],
             syncError: null,
           }));
@@ -965,6 +950,8 @@ export const useTrainingStore = create<TrainingState>()(
         const removedIndex = prevRoutines.findIndex((r) => r.id === id);
         if (removedIndex === -1) return false;
         const removedItem = prevRoutines[removedIndex];
+        const uid = get().ownerUid;
+        deletedKeys.add(`routines:${id}`);
 
         set((state) => ({
           routines: state.routines.filter((r) => r.id !== id),
@@ -977,8 +964,9 @@ export const useTrainingStore = create<TrainingState>()(
             set({ syncError: null });
             return true;
           } catch {
+            deletedKeys.delete(`routines:${id}`);
             set((state) => {
-              if (state.routines.some((r) => r.id === id)) {
+              if (state.ownerUid !== uid || state.routines.some((r) => r.id === id)) {
                 return { syncError: 'deleteRoutineFailed' };
               }
               const restored = [...state.routines];
@@ -993,6 +981,7 @@ export const useTrainingStore = create<TrainingState>()(
 
       addWorkoutLog: async (entry, isSignedIn) => {
         const loggedAt = new Date().toISOString();
+        const uid = get().ownerUid;
 
         const saveLocallyPending = () => {
           const localLog: WorkoutLogItem = {
@@ -1000,6 +989,10 @@ export const useTrainingStore = create<TrainingState>()(
             id: makeLocalId('local-log'),
             loggedAt,
           };
+          if (uid && get().ownerUid !== uid) {
+            stashForUid(uid, { workoutLogs: [localLog] });
+            return;
+          }
           set((state) => ({
             workoutLogs: [localLog, ...state.workoutLogs],
             syncError: null,
@@ -1036,8 +1029,9 @@ export const useTrainingStore = create<TrainingState>()(
             notes: log.notes ?? '',
             loggedAt: log.loggedAt,
           };
+          if (get().ownerUid !== uid) return 'saved';
           set((state) => ({
-            workoutLogs: [saved, ...state.workoutLogs],
+            workoutLogs: mergeById([saved], state.workoutLogs),
             syncError: null,
           }));
           return 'saved';
@@ -1056,6 +1050,8 @@ export const useTrainingStore = create<TrainingState>()(
         const removedIndex = prevLogs.findIndex((l) => l.id === id);
         if (removedIndex === -1) return false;
         const removedItem = prevLogs[removedIndex];
+        const uid = get().ownerUid;
+        deletedKeys.add(`workoutLogs:${id}`);
 
         set((state) => ({
           workoutLogs: state.workoutLogs.filter((l) => l.id !== id),
@@ -1068,8 +1064,9 @@ export const useTrainingStore = create<TrainingState>()(
             set({ syncError: null });
             return true;
           } catch {
+            deletedKeys.delete(`workoutLogs:${id}`);
             set((state) => {
-              if (state.workoutLogs.some((l) => l.id === id)) {
+              if (state.ownerUid !== uid || state.workoutLogs.some((l) => l.id === id)) {
                 return { syncError: 'deleteLogFailed' };
               }
               const restored = [...state.workoutLogs];
@@ -1081,7 +1078,8 @@ export const useTrainingStore = create<TrainingState>()(
         }
         return true;
       },
-    }),
+      };
+    },
     {
       name: 'kinesis-atlas-store-v1',
       partialize: (state) => ({
@@ -1089,6 +1087,8 @@ export const useTrainingStore = create<TrainingState>()(
         language: state.language,
         ownerUid: state.ownerUid,
         pendingProgressSlugs: state.pendingProgressSlugs,
+        pendingProgressFields: state.pendingProgressFields,
+        guestProgressSlugs: state.guestProgressSlugs,
         pendingByUid: state.pendingByUid,
         progressBySlug: state.progressBySlug,
         routines: state.routines,

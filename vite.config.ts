@@ -46,6 +46,9 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
+          // dist/src/assets is a raw copy (see the plugin below); the app itself
+          // uses the hashed files in dist/assets, so don't cache both.
+          globIgnores: ['**/node_modules/**/*', 'src/assets/**'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {

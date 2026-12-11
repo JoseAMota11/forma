@@ -137,6 +137,7 @@ export async function createWorkoutLogForUser(
     sets: number;
     rpe: number;
     notes: string;
+    loggedAt?: Date;
   }
 ) {
   try {
@@ -150,6 +151,7 @@ export async function createWorkoutLogForUser(
         sets: input.sets,
         rpe: input.rpe,
         notes: input.notes,
+        ...(input.loggedAt ? { loggedAt: input.loggedAt } : {}),
       })
       .returning();
     return result[0];

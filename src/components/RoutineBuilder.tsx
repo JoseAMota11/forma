@@ -28,7 +28,7 @@ export const RoutineBuilder: React.FC<RoutineBuilderProps> = ({ isSignedIn }) =>
   const [routineName, setRoutineName] = useState('');
   const [routineFocus, setRoutineFocus] = useState('');
   const [quickAddSlug, setQuickAddSlug] = useState(EXERCISES[0].slug);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveFeedback, setSaveFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const starterTemplates: { name: string; focus: string; items: RoutineExerciseItem[] }[] = useMemo(
     () => [
@@ -104,11 +104,27 @@ export const RoutineBuilder: React.FC<RoutineBuilderProps> = ({ isSignedIn }) =>
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!routineName.trim() || draft.length === 0) return;
-    await saveRoutine(routineName, routineFocus.trim() || t.routines.defaultFocus, isSignedIn);
+    const status = await saveRoutine(
+      routineName,
+      routineFocus.trim() || t.routines.defaultFocus,
+      isSignedIn
+    );
+    if (status === 'error') {
+      setSaveFeedback({ text: t.errors.saveRoutineFailed, isError: true });
+      setTimeout(() => setSaveFeedback(null), 4000);
+      return;
+    }
     setRoutineName('');
     setRoutineFocus('');
-    setSaveMessage(isSignedIn ? t.routines.savedCloud : t.routines.savedLocal);
-    setTimeout(() => setSaveMessage(null), 3000);
+    setSaveFeedback({
+      text:
+        status === 'queued'
+          ? t.routines.savedOffline
+          : isSignedIn
+            ? t.routines.savedCloud
+            : t.routines.savedLocal,
+    });
+    setTimeout(() => setSaveFeedback(null), 3500);
   };
 
   return (
@@ -234,7 +250,7 @@ export const RoutineBuilder: React.FC<RoutineBuilderProps> = ({ isSignedIn }) =>
                         onClick={() => openExercise(ex.slug)}
                         className="font-display text-sm font-semibold hover:text-[#F95738] transition-colors text-left"
                       >
-                        0{idx + 1}. {ex.name}
+                        {String(idx + 1).padStart(2, '0')}. {ex.name}
                       </button>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {ex.primaryMuscles.map((m) => t.muscles[m]).join(', ')} ·{' '}
@@ -252,7 +268,7 @@ export const RoutineBuilder: React.FC<RoutineBuilderProps> = ({ isSignedIn }) =>
                           value={item.targetSets}
                           onChange={(e) =>
                             updateDraftExercise(item.exerciseSlug, {
-                              targetSets: Math.max(1, Number(e.target.value) || 1),
+                              targetSets: Math.min(12, Math.max(1, Math.round(Number(e.target.value) || 1))),
                             })
                           }
                           className="w-14 rounded-md border border-black/10 dark:border-white/10 bg-[#F7F8FA] dark:bg-[#0D1117] px-2 py-1 font-mono tabular-nums text-xs text-[#111419] dark:text-white"
@@ -272,7 +288,7 @@ export const RoutineBuilder: React.FC<RoutineBuilderProps> = ({ isSignedIn }) =>
                       <button
                         type="button"
                         onClick={() => removeExerciseFromDraft(item.exerciseSlug)}
-                        aria-label={`Remove ${ex.name}`}
+                        aria-label={`${t.routines.removeAriaPrefix} ${ex.name}`}
                         className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -286,9 +302,15 @@ export const RoutineBuilder: React.FC<RoutineBuilderProps> = ({ isSignedIn }) =>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-black/[0.07] dark:border-white/[0.07]">
             <div className="text-xs text-slate-500 dark:text-slate-400">
-              {saveMessage ? (
-                <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                  {saveMessage}
+              {saveFeedback ? (
+                <span
+                  className={`font-medium ${
+                    saveFeedback.isError
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
+                  {saveFeedback.text}
                 </span>
               ) : (
                 <span>{isSignedIn ? t.routines.syncHintSignedIn : t.routines.syncHintGuest}</span>
@@ -387,7 +409,7 @@ export const RoutineBuilder: React.FC<RoutineBuilderProps> = ({ isSignedIn }) =>
                     <button
                       type="button"
                       onClick={() => deleteRoutine(routine.id, isSignedIn)}
-                      aria-label={language === 'es' ? `Eliminar ${display.name}` : `Delete ${display.name}`}
+                      aria-label={`${t.routines.deleteAriaPrefix} ${display.name}`}
                       className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
                     >
                       <Trash2 className="h-4 w-4" />

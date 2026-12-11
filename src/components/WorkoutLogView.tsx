@@ -40,7 +40,7 @@ export const WorkoutLogView: React.FC<WorkoutLogViewProps> = ({ isSignedIn }) =>
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await addWorkoutLog(
+    const status = await addWorkoutLog(
       {
         exerciseSlug,
         weightKg: Math.max(0, Number(weightKg) || 0),
@@ -51,7 +51,9 @@ export const WorkoutLogView: React.FC<WorkoutLogViewProps> = ({ isSignedIn }) =>
       },
       isSignedIn
     );
-    setNotes('');
+    if (status !== 'error') {
+      setNotes('');
+    }
   };
 
   return (
@@ -163,6 +165,7 @@ export const WorkoutLogView: React.FC<WorkoutLogViewProps> = ({ isSignedIn }) =>
         <div className="flex flex-col sm:flex-row gap-3">
           <input
             type="text"
+            maxLength={400}
             placeholder={t.notePlaceholder}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -245,7 +248,7 @@ export const WorkoutLogView: React.FC<WorkoutLogViewProps> = ({ isSignedIn }) =>
                         <button
                           type="button"
                           onClick={() => deleteWorkoutLog(log.id, isSignedIn)}
-                          aria-label="Delete workout entry"
+                          aria-label={t.deleteEntryAria}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                         >
                           <Trash2 className="h-4 w-4" />

@@ -140,7 +140,7 @@ async function startServer() {
       const name = typeof req.user!.name === 'string' ? req.user!.name : null;
       const user = await getOrCreateUser(uid, email, name);
 
-      const { exerciseSlug, weightKg, reps, sets, rpe, notes } = req.body ?? {};
+      const { exerciseSlug, weightKg, reps, sets, rpe, notes, loggedAt } = req.body ?? {};
       if (typeof exerciseSlug !== 'string' || !exerciseSlug.trim()) {
         res.status(400).json({ error: 'Exercise is required.' });
         return;
@@ -161,6 +161,26 @@ async function startServer() {
         return;
       }
 
+      let parsedLoggedAt: Date | undefined;
+      if (loggedAt !== undefined && loggedAt !== null && loggedAt !== '') {
+        if (typeof loggedAt !== 'string' || loggedAt.length > 64) {
+          res.status(400).json({ error: 'Invalid loggedAt timestamp.' });
+          return;
+        }
+        const date = new Date(loggedAt);
+        const minTimestamp = Date.UTC(2000, 0, 1);
+        const maxTimestamp = Date.now() + 24 * 60 * 60 * 1000;
+        if (
+          Number.isNaN(date.getTime()) ||
+          date.getTime() < minTimestamp ||
+          date.getTime() > maxTimestamp
+        ) {
+          res.status(400).json({ error: 'Invalid loggedAt timestamp.' });
+          return;
+        }
+        parsedLoggedAt = date;
+      }
+
       const cleanNotes = typeof notes === 'string' ? notes.trim().slice(0, 400) : '';
       const created = await createWorkoutLogForUser(user.id, {
         exerciseSlug: exerciseSlug.trim(),
@@ -169,6 +189,7 @@ async function startServer() {
         sets: numericSets,
         rpe: numericRpe,
         notes: cleanNotes,
+        loggedAt: parsedLoggedAt,
       });
       res.status(201).json({ log: created });
     } catch (error: unknown) {

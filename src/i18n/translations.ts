@@ -31,12 +31,18 @@ export const UI_COPY = {
       en: 'EN',
       es: 'ES',
     },
+    aria: {
+      primaryNav: 'Primary navigation',
+      mobileNav: 'Mobile navigation',
+      dismissError: 'Dismiss error',
+    },
     hero: {
       kicker: 'Forma · Biomechanics & Form Atlas',
       title: 'Train every muscle with biomechanical precision.',
       subtitle:
         'Select any muscle group on the anatomical map to filter exercises, scrub through 3D-perspective rep mechanics, and step cleanly across progression ladders.',
       cta: 'Explore Muscle Map',
+      imageAlt: 'Minimalist strength training studio with competition barbell and urethane plates',
     },
     bodyMap: {
       title: 'Interactive Body Map',
@@ -50,6 +56,8 @@ export const UI_COPY = {
       drills: 'drills',
       promptInteractive: 'Select any muscle group to filter the atlas.',
       promptInspect: 'Hover a region to inspect anatomical nomenclature.',
+      mapAnteriorAria: 'Interactive anterior anatomical muscle map',
+      mapPosteriorAria: 'Interactive posterior anatomical muscle map',
     },
     filters: {
       searchPlaceholder:
@@ -97,6 +105,7 @@ export const UI_COPY = {
       pauseAria: 'Pause movement animation',
       playAria: 'Play movement animation',
       resetAria: 'Reset animation to setup',
+      stageAriaPrefix: 'Animated biomechanics demonstration for',
       jointLabels: {
         'Knee angle': 'Knee angle',
         'Front knee': 'Front knee',
@@ -104,12 +113,14 @@ export const UI_COPY = {
         'Elbow flexion': 'Elbow flexion',
         'Press angle': 'Press angle',
         'Shoulder flexion': 'Shoulder flexion',
+        'Shoulder abduction': 'Shoulder abduction',
         'Lat pull angle': 'Lat pull angle',
         'Row retraction': 'Row retraction',
         'Elbow curl': 'Elbow curl',
         'Triceps extension': 'Triceps extension',
         Plantarflexion: 'Plantarflexion',
         'Lever extension': 'Lever extension',
+        'Hip flexion': 'Hip flexion',
       } as Record<string, string>,
     },
     modal: {
@@ -143,6 +154,7 @@ export const UI_COPY = {
       masteryHeading: 'Form Mastery Status',
       logWorkingSets: 'Log Working Sets',
       savedToLog: 'Saved to log',
+      savedOffline: 'Saved offline — will sync when online',
       loadKg: 'Load (kg)',
       sets: 'Sets',
       reps: 'Reps',
@@ -184,7 +196,10 @@ export const UI_COPY = {
       syncHintGuest: 'Saved locally offline. Sign in with Google to sync across devices.',
       savedCloud: 'Routine synced to your account.',
       savedLocal: 'Routine saved locally.',
+      savedOffline: 'Saved offline — will sync automatically when online.',
       saveRoutine: 'Save Routine',
+      removeAriaPrefix: 'Remove',
+      deleteAriaPrefix: 'Delete',
       volumeTitle: 'Volume Distribution',
       previewDraft: 'Previewing active draft',
       previewPrefix: 'Previewing',
@@ -229,6 +244,7 @@ export const UI_COPY = {
       colDate: 'Date',
       colAction: 'Action',
       bodyweight: 'Bodyweight',
+      deleteEntryAria: 'Delete workout entry',
     },
     pwa: {
       installApp: 'Install App',
@@ -242,7 +258,20 @@ export const UI_COPY = {
       iosStep2Post: '.',
       iosStep3: '3. Launch Forma offline directly from your home screen.',
       gotIt: 'Got it',
+      closeAria: 'Close',
       offlineBanner: 'Offline Mode — Browsing cached exercises and local log',
+    },
+    errors: {
+      syncFailed: 'Unable to sync with cloud storage. Your local entries remain safe.',
+      favoriteFailed: 'Could not sync favorite status to the server.',
+      masteryFailed: 'Could not sync mastery level to the server.',
+      notesFailed: 'Could not save form cue notes. Please try again.',
+      saveRoutineFailed: 'Could not save routine. Please try again.',
+      deleteRoutineFailed: 'Could not delete routine on the server. The routine was restored.',
+      logWorkoutFailed: 'Could not save workout log. Please try again.',
+      deleteLogFailed: 'Could not delete workout log on the server. The entry was restored.',
+      signInFailed: 'Google sign-in could not be completed. Please try again.',
+      signInPopupBlocked: 'Sign-in popup was blocked by your browser. Allow popups and try again.',
     },
     footer: {
       tagline: 'Forma · Biomechanics & Form Atlas',
@@ -375,12 +404,18 @@ export const UI_COPY = {
       en: 'EN',
       es: 'ES',
     },
+    aria: {
+      primaryNav: 'Navegación principal',
+      mobileNav: 'Navegación móvil',
+      dismissError: 'Descartar error',
+    },
     hero: {
       kicker: 'Forma · Atlas de Biomecánica y Técnica',
       title: 'Entrena cada músculo con precisión biomecánica.',
       subtitle:
         'Selecciona cualquier grupo muscular en el mapa anatómico para filtrar ejercicios, analizar la mecánica en perspectiva 3D y avanzar por escaleras de progresión.',
       cta: 'Explorar mapa muscular',
+      imageAlt: 'Estudio minimalista de entrenamiento de fuerza con barra de competición y discos',
     },
     bodyMap: {
       title: 'Mapa corporal interactivo',
@@ -394,6 +429,8 @@ export const UI_COPY = {
       drills: 'ejercicios',
       promptInteractive: 'Selecciona cualquier grupo muscular para filtrar el atlas.',
       promptInspect: 'Pasa el cursor sobre una zona para ver su nomenclatura.',
+      mapAnteriorAria: 'Mapa muscular anatómico anterior interactivo',
+      mapPosteriorAria: 'Mapa muscular anatómico posterior interactivo',
     },
     filters: {
       searchPlaceholder:
@@ -441,6 +478,7 @@ export const UI_COPY = {
       pauseAria: 'Pausar animación del movimiento',
       playAria: 'Reproducir animación del movimiento',
       resetAria: 'Reiniciar animación al inicio',
+      stageAriaPrefix: 'Demostración biomecánica animada de',
       jointLabels: {
         'Knee angle': 'Ángulo de rodilla',
         'Front knee': 'Rodilla frontal',
@@ -448,12 +486,14 @@ export const UI_COPY = {
         'Elbow flexion': 'Flexión de codo',
         'Press angle': 'Ángulo de empuje',
         'Shoulder flexion': 'Flexión de hombro',
+        'Shoulder abduction': 'Abducción de hombro',
         'Lat pull angle': 'Ángulo de jalón',
         'Row retraction': 'Retracción dorsal',
         'Elbow curl': 'Flexión bíceps',
         'Triceps extension': 'Extensión tríceps',
         Plantarflexion: 'Flexión plantar',
         'Lever extension': 'Extensión de palanca',
+        'Hip flexion': 'Flexión de cadera',
       } as Record<string, string>,
     },
     modal: {
@@ -487,6 +527,7 @@ export const UI_COPY = {
       masteryHeading: 'Nivel de dominio técnico',
       logWorkingSets: 'Registrar series efectivas',
       savedToLog: 'Guardado en registro',
+      savedOffline: 'Guardado sin conexión — se sincronizará al volver',
       loadKg: 'Carga (kg)',
       sets: 'Series',
       reps: 'Reps',
@@ -528,7 +569,10 @@ export const UI_COPY = {
       syncHintGuest: 'Guardado local sin conexión. Inicia sesión con Google para sincronizar.',
       savedCloud: 'Rutina sincronizada con tu cuenta.',
       savedLocal: 'Rutina guardada localmente.',
+      savedOffline: 'Guardada sin conexión — se sincronizará al volver.',
       saveRoutine: 'Guardar rutina',
+      removeAriaPrefix: 'Quitar',
+      deleteAriaPrefix: 'Eliminar',
       volumeTitle: 'Distribución de volumen',
       previewDraft: 'Vista previa del borrador',
       previewPrefix: 'Vista previa:',
@@ -573,6 +617,7 @@ export const UI_COPY = {
       colDate: 'Fecha',
       colAction: 'Acción',
       bodyweight: 'Peso corporal',
+      deleteEntryAria: 'Eliminar registro de entrenamiento',
     },
     pwa: {
       installApp: 'Instalar app',
@@ -586,7 +631,21 @@ export const UI_COPY = {
       iosStep2Post: '.',
       iosStep3: '3. Abre Forma sin conexión directamente desde tu pantalla de inicio.',
       gotIt: 'Entendido',
+      closeAria: 'Cerrar',
       offlineBanner: 'Modo sin conexión — Usando ejercicios en caché y registro local',
+    },
+    errors: {
+      syncFailed: 'No se pudo sincronizar con la nube. Tus datos locales siguen a salvo.',
+      favoriteFailed: 'No se pudo sincronizar el favorito con el servidor.',
+      masteryFailed: 'No se pudo sincronizar el nivel de dominio con el servidor.',
+      notesFailed: 'No se pudieron guardar las notas técnicas. Inténtalo de nuevo.',
+      saveRoutineFailed: 'No se pudo guardar la rutina. Inténtalo de nuevo.',
+      deleteRoutineFailed: 'No se pudo eliminar la rutina en el servidor. Se ha restaurado.',
+      logWorkoutFailed: 'No se pudo guardar el registro de entrenamiento. Inténtalo de nuevo.',
+      deleteLogFailed: 'No se pudo eliminar el registro en el servidor. Se ha restaurado.',
+      signInFailed: 'No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo.',
+      signInPopupBlocked:
+        'El navegador bloqueó la ventana de inicio de sesión. Permite ventanas emergentes e inténtalo de nuevo.',
     },
     footer: {
       tagline: 'Forma · Atlas de Biomecánica y Técnica',

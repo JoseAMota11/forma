@@ -1,3 +1,6 @@
+import visualUpperPushImg from '../assets/images/visual_upper_push_1796940972401.jpg';
+import visualPosteriorChainImg from '../assets/images/visual_posterior_chain_1796940969453.jpg';
+
 export type MuscleId =
   | 'chest'
   | 'front-delts'
@@ -235,7 +238,7 @@ export const EXERCISES: Exercise[] = [
     regressionSlug: 'push-up',
     progressionSlug: 'barbell-bench-press',
     biomechanicsNote: '30° bench elevation aligns the clavicular head of pectoralis major directly against vertical gravity.',
-    imageUrl: '/src/assets/images/visual_upper_push_1796940972401.jpg',
+    imageUrl: visualUpperPushImg,
   },
   {
     slug: 'barbell-bench-press',
@@ -502,7 +505,7 @@ export const EXERCISES: Exercise[] = [
     regressionSlug: 'kettlebell-hinge-rdl',
     progressionSlug: 'conventional-deadlift',
     biomechanicsNote: 'Top-down eccentric initiation maximizes stretch-mediated hypertrophy across biceps femoris and semimembranosus.',
-    imageUrl: '/src/assets/images/visual_posterior_chain_1796940969453.jpg',
+    imageUrl: visualPosteriorChainImg,
   },
   {
     slug: 'conventional-deadlift',

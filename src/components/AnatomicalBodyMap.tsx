@@ -292,7 +292,7 @@ export const AnatomicalBodyMap: React.FC<AnatomicalBodyMapProps> = ({
           viewBox="0 0 280 550"
           className="w-full h-auto text-slate-600 dark:text-slate-400 select-none"
           role="img"
-          aria-label={`Interactive ${side === 'front' ? 'anterior' : 'posterior'} anatomical muscle map`}
+          aria-label={side === 'front' ? t.bodyMap.mapAnteriorAria : t.bodyMap.mapPosteriorAria}
         >
           {/* Subtle architectural calibration grid */}
           <g className="stroke-black/[0.04] dark:stroke-white/[0.04]" strokeWidth="1">

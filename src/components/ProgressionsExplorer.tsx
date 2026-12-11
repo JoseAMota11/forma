@@ -37,7 +37,7 @@ export const ProgressionsExplorer: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
                 <div>
                   <h2 className="font-display text-lg sm:text-xl font-semibold text-[#111419] dark:text-white">
-                    0{chainIndex + 1}. {chainCopy.title}
+                    {String(chainIndex + 1).padStart(2, '0')}. {chainCopy.title}
                   </h2>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
                     {chainCopy.description}

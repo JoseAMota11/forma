@@ -44,27 +44,32 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
   const inDraft = draftRoutineExercises.some((d) => d.exerciseSlug === exercise.slug);
 
   const [notesDraft, setNotesDraft] = useState(progress?.personalNotes ?? '');
-  const [notesSavedToast, setNotesSavedToast] = useState(false);
+  const [notesFeedback, setNotesFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const [weightKg, setWeightKg] = useState('60');
   const [sets, setSets] = useState('3');
   const [reps, setReps] = useState('8');
   const [rpe, setRpe] = useState('8');
   const [logNotes, setLogNotes] = useState('');
-  const [logConfirmed, setLogConfirmed] = useState(false);
+  const [logFeedback, setLogFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
 
   useEffect(() => {
     setNotesDraft(progress?.personalNotes ?? '');
-    setNotesSavedToast(false);
-    setLogConfirmed(false);
+    setNotesFeedback(null);
+    setLogFeedback(null);
   }, [exercise.slug, progress?.personalNotes]);
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [onClose]);
 
   const chainExercises = useMemo(() => {
@@ -98,7 +103,7 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
 
   const handleQuickLogSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await addWorkoutLog(
+    const status = await addWorkoutLog(
       {
         exerciseSlug: exercise.slug,
         weightKg: Math.max(0, Number(weightKg) || 0),
@@ -109,9 +114,16 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
       },
       isSignedIn
     );
+    if (status === 'error') {
+      setLogFeedback({ text: t.errors.logWorkoutFailed, isError: true });
+      setTimeout(() => setLogFeedback(null), 4000);
+      return;
+    }
     setLogNotes('');
-    setLogConfirmed(true);
-    setTimeout(() => setLogConfirmed(false), 2500);
+    setLogFeedback({
+      text: status === 'queued' ? t.modal.savedOffline : t.modal.savedToLog,
+    });
+    setTimeout(() => setLogFeedback(null), 3000);
   };
 
   return (
@@ -288,7 +300,7 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
                       {exercise.formSteps.map((step, index) => (
                         <li key={index} className="flex items-start gap-3 text-sm leading-relaxed">
                           <span className="font-mono tabular-nums text-xs font-semibold text-[#F95738] pt-0.5 shrink-0">
-                            0{index + 1}.
+                            {String(index + 1).padStart(2, '0')}.
                           </span>
                           <span className="text-slate-700 dark:text-slate-300">{step}</span>
                         </li>
@@ -444,11 +456,17 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
                     onSubmit={handleQuickLogSubmit}
                     className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#131820] p-4 space-y-3.5"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-sm font-semibold">{t.modal.logWorkingSets}</h3>
-                      {logConfirmed && (
-                        <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                          {t.modal.savedToLog}
+                      {logFeedback && (
+                        <span
+                          className={`text-xs font-medium ${
+                            logFeedback.isError
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {logFeedback.text}
                         </span>
                       )}
                     </div>
@@ -504,6 +522,7 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"
+                        maxLength={400}
                         placeholder={t.modal.optionalNotePlaceholder}
                         value={logNotes}
                         onChange={(e) => setLogNotes(e.target.value)}
@@ -519,19 +538,26 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
                   </form>
 
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <label htmlFor="personal-cue-notes" className="text-xs font-medium text-slate-500 dark:text-slate-400">
                         {t.modal.personalCues}
                       </label>
-                      {notesSavedToast && (
-                        <span className="text-xs text-emerald-600 dark:text-emerald-400">
-                          {t.modal.saved}
+                      {notesFeedback && (
+                        <span
+                          className={`text-xs ${
+                            notesFeedback.isError
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {notesFeedback.text}
                         </span>
                       )}
                     </div>
                     <textarea
                       id="personal-cue-notes"
                       rows={3}
+                      maxLength={1000}
                       value={notesDraft}
                       onChange={(e) => setNotesDraft(e.target.value)}
                       placeholder={t.modal.cuesPlaceholder}
@@ -540,9 +566,16 @@ export const ExerciseGuideModal: React.FC<ExerciseGuideModalProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        await savePersonalNotes(exercise.slug, notesDraft, isSignedIn);
-                        setNotesSavedToast(true);
-                        setTimeout(() => setNotesSavedToast(false), 2000);
+                        const status = await savePersonalNotes(exercise.slug, notesDraft, isSignedIn);
+                        if (status === 'error') {
+                          setNotesFeedback({ text: t.errors.notesFailed, isError: true });
+                          setTimeout(() => setNotesFeedback(null), 3500);
+                          return;
+                        }
+                        setNotesFeedback({
+                          text: status === 'queued' ? t.modal.savedOffline : t.modal.saved,
+                        });
+                        setTimeout(() => setNotesFeedback(null), 2500);
                       }}
                       className="rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#131820] px-4 py-2 text-xs font-medium hover:border-[#F95738]/50 transition-colors min-h-[38px]"
                     >

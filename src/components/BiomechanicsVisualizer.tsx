@@ -1,12 +1,34 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Pause, Play, RotateCcw } from 'lucide-react';
-import type { Exercise, MovementPattern } from '../data/exercises';
+import type { EquipmentType, Exercise } from '../data/exercises';
 import { UI_COPY } from '../i18n/translations';
 import { useTrainingStore } from '../store/useTrainingStore';
 
 interface BiomechanicsVisualizerProps {
   exercise: Exercise;
 }
+
+type SupportApparatus =
+  | 'none'
+  | 'flat-bench'
+  | 'incline-bench'
+  | 'upright-bench'
+  | 'rear-bench'
+  | 'pullbar'
+  | 'dip-bars'
+  | 'cable-top-seat'
+  | 'cable-row-bench'
+  | 'cable-mid'
+  | 'calf-machine';
+
+type LoadApparatus =
+  | 'none'
+  | 'barbell'
+  | 'dumbbell'
+  | 'kettlebell'
+  | 'cable-handle'
+  | 'ab-wheel'
+  | 'dip-belt-plate';
 
 interface JointPose {
   ankle: [number, number];
@@ -19,7 +41,12 @@ interface JointPose {
   jointAngleDeg: number;
   jointLabel: string;
   barPos: [number, number];
-  apparatus: 'barbell' | 'dumbbell' | 'cable-top' | 'cable-front' | 'pullbar' | 'bench' | 'incline-bench' | 'floor';
+  support: SupportApparatus;
+  load: LoadApparatus;
+  cableOrigin?: [number, number];
+  beltPos?: [number, number];
+  rearKnee?: [number, number];
+  rearFoot?: [number, number];
 }
 
 function lerp(a: number, b: number, t: number) {
@@ -38,10 +65,378 @@ function computeDepthFactor(progress: number): number {
   return 1 - easeInOut((progress - 0.68) / 0.32);
 }
 
-function getPose(pattern: MovementPattern, progress: number): JointPose {
+function loadFromEquipment(equipment: EquipmentType): LoadApparatus {
+  switch (equipment) {
+    case 'Barbell':
+      return 'barbell';
+    case 'Dumbbell':
+      return 'dumbbell';
+    case 'Kettlebell':
+      return 'kettlebell';
+    case 'Cable':
+      return 'cable-handle';
+    case 'Bodyweight':
+    case 'Machine':
+    default:
+      return 'none';
+  }
+}
+
+function getPose(exercise: Exercise, progress: number): JointPose {
   const d = computeDepthFactor(progress);
 
-  switch (pattern) {
+  switch (exercise.slug) {
+    case 'push-up': {
+      const ankle: [number, number] = [74, 224];
+      const knee: [number, number] = [lerp(116, 118, d), lerp(206, 216, d)];
+      const hip: [number, number] = [lerp(160, 162, d), lerp(186, 206, d)];
+      const shoulder: [number, number] = [lerp(228, 230, d), lerp(158, 194, d)];
+      const elbow: [number, number] = [lerp(230, 204, d), lerp(191, 204, d)];
+      const wrist: [number, number] = [232, 224];
+      const head: [number, number] = [lerp(250, 254, d), lerp(148, 190, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 88, d)),
+        jointLabel: 'Elbow flexion',
+        barPos: shoulder,
+        support: 'none',
+        load: 'none',
+      };
+    }
+
+    case 'weighted-dip': {
+      const wrist: [number, number] = [176, 132];
+      const shoulder: [number, number] = [lerp(182, 192, d), lerp(68, 114, d)];
+      const elbow: [number, number] = [lerp(178, 162, d), lerp(100, 104, d)];
+      const head: [number, number] = [lerp(192, 208, d), lerp(48, 98, d)];
+      const hip: [number, number] = [lerp(168, 162, d), lerp(126, 166, d)];
+      const knee: [number, number] = [lerp(176, 172, d), lerp(170, 206, d)];
+      const ankle: [number, number] = [lerp(152, 148, d), lerp(202, 220, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 86, d)),
+        jointLabel: 'Elbow flexion',
+        barPos: wrist,
+        beltPos: [hip[0] - 2, hip[1] + 22],
+        support: 'dip-bars',
+        load: 'dip-belt-plate',
+      };
+    }
+
+    case 'goblet-squat': {
+      const ankle: [number, number] = [175, 224];
+      const knee: [number, number] = [lerp(178, 214, d), lerp(168, 174, d)];
+      const hip: [number, number] = [lerp(172, 146, d), lerp(116, 176, d)];
+      const shoulder: [number, number] = [lerp(176, 180, d), lerp(56, 118, d)];
+      const elbow: [number, number] = [lerp(184, 188, d), lerp(90, 152, d)];
+      const wrist: [number, number] = [lerp(202, 206, d), lerp(74, 136, d)];
+      const head: [number, number] = [lerp(180, 186, d), lerp(36, 98, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(176, 62, d)),
+        jointLabel: 'Knee angle',
+        barPos: [wrist[0] + 4, wrist[1] + 4],
+        support: 'none',
+        load: 'kettlebell',
+      };
+    }
+
+    case 'bulgarian-split-squat': {
+      const ankle: [number, number] = [212, 224];
+      const knee: [number, number] = [lerp(210, 224, d), lerp(168, 174, d)];
+      const hip: [number, number] = [lerp(182, 172, d), lerp(118, 172, d)];
+      const shoulder: [number, number] = [lerp(188, 190, d), lerp(58, 114, d)];
+      const elbow: [number, number] = [lerp(188, 189, d), lerp(96, 152, d)];
+      const wrist: [number, number] = [lerp(188, 190, d), lerp(132, 188, d)];
+      const head: [number, number] = [lerp(192, 198, d), lerp(38, 94, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(170, 88, d)),
+        jointLabel: 'Front knee',
+        barPos: wrist,
+        support: 'rear-bench',
+        load: 'dumbbell',
+        rearKnee: [lerp(154, 148, d), lerp(168, 208, d)],
+        rearFoot: [122, 174],
+      };
+    }
+
+    case 'kettlebell-hinge-rdl': {
+      const ankle: [number, number] = [175, 224];
+      const knee: [number, number] = [lerp(179, 177, d), lerp(168, 171, d)];
+      const hip: [number, number] = [lerp(172, 126, d), lerp(116, 128, d)];
+      const shoulder: [number, number] = [lerp(176, 198, d), lerp(56, 108, d)];
+      const elbow: [number, number] = [lerp(178, 194, d), lerp(94, 146, d)];
+      const wrist: [number, number] = [lerp(182, 190, d), lerp(128, 182, d)];
+      const head: [number, number] = [lerp(180, 218, d), lerp(36, 98, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 74, d)),
+        jointLabel: 'Hip hinge',
+        barPos: [wrist[0], wrist[1] + 6],
+        support: 'none',
+        load: 'kettlebell',
+      };
+    }
+
+    case 'conventional-deadlift': {
+      const ankle: [number, number] = [175, 224];
+      const knee: [number, number] = [lerp(179, 192, d), lerp(168, 174, d)];
+      const hip: [number, number] = [lerp(172, 126, d), lerp(116, 142, d)];
+      const shoulder: [number, number] = [lerp(176, 194, d), lerp(56, 118, d)];
+      const elbow: [number, number] = [lerp(178, 192, d), lerp(94, 162, d)];
+      const wrist: [number, number] = [lerp(182, 190, d), lerp(128, 210, d)];
+      const head: [number, number] = [lerp(180, 214, d), lerp(36, 104, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 70, d)),
+        jointLabel: 'Hip hinge',
+        barPos: wrist,
+        support: 'none',
+        load: 'barbell',
+      };
+    }
+
+    case 'lat-pulldown': {
+      const ankle: [number, number] = [204, 224];
+      const knee: [number, number] = [202, 178];
+      const hip: [number, number] = [164, 176];
+      const shoulder: [number, number] = [lerp(168, 158, d), lerp(114, 118, d)];
+      const head: [number, number] = [lerp(170, 156, d), lerp(94, 98, d)];
+      const wrist: [number, number] = [lerp(184, 180, d), lerp(44, 116, d)];
+      const elbow: [number, number] = [lerp(178, 160, d), lerp(78, 146, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(174, 54, d)),
+        jointLabel: 'Lat pull angle',
+        barPos: wrist,
+        cableOrigin: [184, 24],
+        support: 'cable-top-seat',
+        load: 'cable-handle',
+      };
+    }
+
+    case 'weighted-pull-up': {
+      const wrist: [number, number] = [175, 32];
+      const shiftY = lerp(0, -48, d);
+      const shoulder: [number, number] = [175, 96 + shiftY];
+      const elbow: [number, number] = [lerp(175, 198, d), lerp(64, 82, d)];
+      const head: [number, number] = [180, 76 + shiftY];
+      const hip: [number, number] = [172, 154 + shiftY];
+      const knee: [number, number] = [176, 196 + shiftY];
+      const ankle: [number, number] = [166, 224 + shiftY];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(175, 58, d)),
+        jointLabel: 'Lat pull angle',
+        barPos: wrist,
+        beltPos: [hip[0] - 2, hip[1] + 22],
+        support: 'pullbar',
+        load: 'dip-belt-plate',
+      };
+    }
+
+    case 'seated-cable-row': {
+      const hip: [number, number] = [134, 174];
+      const knee: [number, number] = [192, 172];
+      const ankle: [number, number] = [246, 176];
+      const shoulder: [number, number] = [lerp(144, 130, d), 114];
+      const head: [number, number] = [lerp(146, 132, d), 94];
+      const elbow: [number, number] = [lerp(182, 108, d), lerp(136, 150, d)];
+      const wrist: [number, number] = [lerp(220, 150, d), lerp(150, 154, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(172, 82, d)),
+        jointLabel: 'Row retraction',
+        barPos: wrist,
+        cableOrigin: [294, 152],
+        support: 'cable-row-bench',
+        load: 'cable-handle',
+      };
+    }
+
+    case 'chest-supported-row': {
+      const head: [number, number] = [104, 102];
+      const shoulder: [number, number] = [122, 120];
+      const hip: [number, number] = [168, 170];
+      const knee: [number, number] = [204, 198];
+      const ankle: [number, number] = [242, 224];
+      const elbow: [number, number] = [lerp(124, 154, d), lerp(156, 116, d)];
+      const wrist: [number, number] = [lerp(126, 146, d), lerp(192, 150, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(172, 84, d)),
+        jointLabel: 'Row retraction',
+        barPos: wrist,
+        support: 'incline-bench',
+        load: 'dumbbell',
+      };
+    }
+
+    case 'seated-dumbbell-press': {
+      const ankle: [number, number] = [212, 224];
+      const knee: [number, number] = [208, 174];
+      const hip: [number, number] = [162, 172];
+      const shoulder: [number, number] = [158, 110];
+      const head: [number, number] = [162, 88];
+      const wrist: [number, number] = [lerp(168, 162, d), lerp(108, 46, d)];
+      const elbow: [number, number] = [lerp(172, 160, d), lerp(140, 78, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(82, 178, d)),
+        jointLabel: 'Shoulder flexion',
+        barPos: wrist,
+        support: 'upright-bench',
+        load: 'dumbbell',
+      };
+    }
+
+    case 'cable-lateral-raise': {
+      const ankle: [number, number] = [174, 224];
+      const knee: [number, number] = [176, 168];
+      const hip: [number, number] = [174, 118];
+      const shoulder: [number, number] = [174, 64];
+      const head: [number, number] = [176, 42];
+      const elbow: [number, number] = [lerp(172, 212, d), lerp(98, 66, d)];
+      const wrist: [number, number] = [lerp(166, 248, d), lerp(132, 62, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(14, 92, d)),
+        jointLabel: 'Shoulder abduction',
+        barPos: wrist,
+        cableOrigin: [52, 134],
+        support: 'cable-mid',
+        load: 'cable-handle',
+      };
+    }
+
+    case 'ab-wheel-rollout': {
+      const ankle: [number, number] = [78, 214];
+      const knee: [number, number] = [110, 222];
+      const hip: [number, number] = [lerp(118, 162, d), lerp(162, 196, d)];
+      const shoulder: [number, number] = [lerp(158, 218, d), lerp(122, 176, d)];
+      const elbow: [number, number] = [lerp(166, 252, d), lerp(166, 196, d)];
+      const wrist: [number, number] = [lerp(174, 286, d), lerp(212, 214, d)];
+      const head: [number, number] = [lerp(174, 238, d), lerp(108, 166, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(94, 170, d)),
+        jointLabel: 'Lever extension',
+        barPos: wrist,
+        support: 'none',
+        load: 'ab-wheel',
+      };
+    }
+
+    case 'hanging-leg-raise': {
+      const wrist: [number, number] = [174, 30];
+      const elbow: [number, number] = [174, 60];
+      const shoulder: [number, number] = [174, 90];
+      const head: [number, number] = [178, 72];
+      const hip: [number, number] = [lerp(172, 166, d), lerp(146, 140, d)];
+      const knee: [number, number] = [lerp(174, 204, d), lerp(188, 122, d)];
+      const ankle: [number, number] = [lerp(172, 238, d), lerp(224, 106, d)];
+      return {
+        ankle,
+        knee,
+        hip,
+        shoulder,
+        elbow,
+        wrist,
+        head,
+        jointAngleDeg: Math.round(lerp(176, 56, d)),
+        jointLabel: 'Hip flexion',
+        barPos: wrist,
+        support: 'pullbar',
+        load: 'none',
+      };
+    }
+
+    default:
+      break;
+  }
+
+  const equipmentLoad = loadFromEquipment(exercise.equipment);
+
+  switch (exercise.movementPattern) {
     case 'squat': {
       const ankle: [number, number] = [175, 224];
       const knee: [number, number] = [lerp(178, 212, d), lerp(168, 174, d)];
@@ -61,7 +456,8 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(176, 62, d)),
         jointLabel: 'Knee angle',
         barPos: [shoulder[0] - 4, shoulder[1] - 4],
-        apparatus: 'barbell',
+        support: 'none',
+        load: equipmentLoad,
       };
     }
 
@@ -84,7 +480,8 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(170, 88, d)),
         jointLabel: 'Front knee',
         barPos: wrist,
-        apparatus: 'dumbbell',
+        support: 'none',
+        load: equipmentLoad,
       };
     }
 
@@ -107,12 +504,12 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(174, 74, d)),
         jointLabel: 'Hip hinge',
         barPos: wrist,
-        apparatus: 'barbell',
+        support: 'none',
+        load: equipmentLoad,
       };
     }
 
     case 'horizontal-push': {
-      // Bench press / supine press orientation
       const ankle: [number, number] = [242, 224];
       const knee: [number, number] = [232, 170];
       const hip: [number, number] = [182, 166];
@@ -131,7 +528,8 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(175, 86, d)),
         jointLabel: 'Elbow flexion',
         barPos: wrist,
-        apparatus: 'bench',
+        support: 'flat-bench',
+        load: equipmentLoad,
       };
     }
 
@@ -154,7 +552,8 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(174, 88, d)),
         jointLabel: 'Press angle',
         barPos: wrist,
-        apparatus: 'incline-bench',
+        support: 'incline-bench',
+        load: equipmentLoad,
       };
     }
 
@@ -163,7 +562,6 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
       const knee: [number, number] = [176, 168];
       const hip: [number, number] = [174, 116];
       const shoulder: [number, number] = [174, 62];
-      // Start at shoulder -> press overhead at peak d=1
       const wrist: [number, number] = [lerp(182, 176, d), lerp(64, 16, d)];
       const elbow: [number, number] = [lerp(188, 176, d), lerp(94, 40, d)];
       const head: [number, number] = [lerp(176, 180, d), 42];
@@ -178,12 +576,12 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(82, 178, d)),
         jointLabel: 'Shoulder flexion',
         barPos: wrist,
-        apparatus: 'barbell',
+        support: 'none',
+        load: equipmentLoad,
       };
     }
 
     case 'vertical-pull': {
-      // Pull-up / pulldown hanging elevation
       const wrist: [number, number] = [175, 32];
       const shiftY = lerp(0, -48, d);
       const shoulder: [number, number] = [175, 96 + shiftY];
@@ -191,7 +589,7 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
       const head: [number, number] = [180, 76 + shiftY];
       const hip: [number, number] = [172, 154 + shiftY];
       const knee: [number, number] = [176, 196 + shiftY];
-      const ankle: [number, number] = [166, 228 + shiftY];
+      const ankle: [number, number] = [166, 224 + shiftY];
       return {
         ankle,
         knee,
@@ -203,7 +601,8 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(175, 58, d)),
         jointLabel: 'Lat pull angle',
         barPos: wrist,
-        apparatus: 'pullbar',
+        support: 'pullbar',
+        load: 'none',
       };
     }
 
@@ -226,7 +625,8 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(174, 84, d)),
         jointLabel: 'Row retraction',
         barPos: wrist,
-        apparatus: 'barbell',
+        support: 'none',
+        load: equipmentLoad,
       };
     }
 
@@ -249,7 +649,8 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(172, 46, d)),
         jointLabel: 'Elbow curl',
         barPos: wrist,
-        apparatus: 'incline-bench',
+        support: 'incline-bench',
+        load: equipmentLoad,
       };
     }
 
@@ -272,19 +673,21 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(54, 176, d)),
         jointLabel: 'Triceps extension',
         barPos: wrist,
-        apparatus: 'cable-front',
+        cableOrigin: [52, 146],
+        support: 'cable-mid',
+        load: equipmentLoad,
       };
     }
 
     case 'calf': {
       const lift = lerp(0, -18, d);
-      const ankle: [number, number] = [175, 218 + lift];
-      const knee: [number, number] = [175, 164 + lift];
-      const hip: [number, number] = [174, 112 + lift];
-      const shoulder: [number, number] = [174, 56 + lift];
-      const elbow: [number, number] = [174, 92 + lift];
-      const wrist: [number, number] = [174, 126 + lift];
-      const head: [number, number] = [176, 34 + lift];
+      const ankle: [number, number] = [175, 214 + lift];
+      const knee: [number, number] = [175, 160 + lift];
+      const hip: [number, number] = [174, 108 + lift];
+      const shoulder: [number, number] = [174, 52 + lift];
+      const elbow: [number, number] = [174, 88 + lift];
+      const wrist: [number, number] = [174, 122 + lift];
+      const head: [number, number] = [176, 30 + lift];
       return {
         ankle,
         knee,
@@ -296,13 +699,13 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(72, 134, d)),
         jointLabel: 'Plantarflexion',
         barPos: [shoulder[0], shoulder[1] - 6],
-        apparatus: 'barbell',
+        support: exercise.equipment === 'Machine' ? 'calf-machine' : 'none',
+        load: exercise.equipment === 'Machine' ? 'none' : equipmentLoad,
       };
     }
 
     case 'core':
     default: {
-      // Hollow dead-bug / rollout reach on floor
       const shoulder: [number, number] = [118, 206];
       const hip: [number, number] = [178, 206];
       const head: [number, number] = [94, 202];
@@ -321,7 +724,8 @@ function getPose(pattern: MovementPattern, progress: number): JointPose {
         jointAngleDeg: Math.round(lerp(92, 168, d)),
         jointLabel: 'Lever extension',
         barPos: wrist,
-        apparatus: 'floor',
+        support: 'none',
+        load: equipmentLoad,
       };
     }
   }
@@ -369,7 +773,7 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
     return () => cancelAnimationFrame(rafId);
   }, [isPlaying, speed]);
 
-  const pose = getPose(exercise.movementPattern, progress);
+  const pose = getPose(exercise, progress);
   const activePhase =
     exercise.phases.find((p) => progress >= p.range[0] && progress <= p.range[1]) ??
     exercise.phases[0];
@@ -411,7 +815,7 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
           viewBox="0 0 340 250"
           className="w-full h-[220px] sm:h-[250px] select-none"
           role="img"
-          aria-label={`Animated biomechanics demonstration for ${exercise.name}`}
+          aria-label={`${t.stageAriaPrefix} ${exercise.name}`}
         >
           {/* Perspective Floor Grid */}
           {perspective3D ? (
@@ -439,15 +843,15 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
             strokeWidth="1"
           />
 
-          {/* Apparatus Rendering */}
-          {pose.apparatus === 'bench' && (
+          {/* Support / Station Rendering */}
+          {pose.support === 'flat-bench' && (
             <g stroke="#475569" strokeWidth="5" strokeLinecap="round">
               <line x1="96" y1="172" x2="204" y2="172" />
               <line x1="112" y1="174" x2="112" y2="226" strokeWidth="4" />
               <line x1="190" y1="174" x2="190" y2="226" strokeWidth="4" />
             </g>
           )}
-          {pose.apparatus === 'incline-bench' && (
+          {pose.support === 'incline-bench' && (
             <g stroke="#475569" strokeWidth="5" strokeLinecap="round">
               <line x1="116" y1="126" x2="168" y2="184" />
               <line x1="168" y1="184" x2="206" y2="184" />
@@ -455,27 +859,153 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
               <line x1="194" y1="186" x2="194" y2="226" strokeWidth="4" />
             </g>
           )}
-          {pose.apparatus === 'pullbar' && (
+          {pose.support === 'upright-bench' && (
+            <g stroke="#475569" strokeWidth="5" strokeLinecap="round">
+              <line x1="146" y1="100" x2="152" y2="180" />
+              <line x1="152" y1="180" x2="198" y2="180" />
+              <line x1="156" y1="182" x2="156" y2="226" strokeWidth="4" />
+              <line x1="192" y1="182" x2="192" y2="226" strokeWidth="4" />
+            </g>
+          )}
+          {pose.support === 'rear-bench' && (
+            <g stroke="#475569" strokeWidth="5" strokeLinecap="round">
+              <line x1="94" y1="180" x2="136" y2="180" />
+              <line x1="102" y1="182" x2="102" y2="226" strokeWidth="4" />
+              <line x1="128" y1="182" x2="128" y2="226" strokeWidth="4" />
+            </g>
+          )}
+          {pose.support === 'pullbar' && (
             <g stroke="#64748B" strokeWidth="3.5" strokeLinecap="round">
               <line x1="118" y1="28" x2="232" y2="28" />
               <line x1="126" y1="28" x2="126" y2="226" strokeWidth="2" strokeOpacity="0.35" />
               <line x1="224" y1="28" x2="224" y2="226" strokeWidth="2" strokeOpacity="0.35" />
             </g>
           )}
-          {pose.apparatus === 'cable-front' && (
-            <line
-              x1="46"
-              y1="146"
-              x2={pose.wrist[0]}
-              y2={pose.wrist[1]}
-              stroke="#94A3B8"
-              strokeWidth="1.5"
-              strokeDasharray="4 3"
-            />
+          {pose.support === 'dip-bars' && (
+            <g stroke="#64748B" strokeWidth="4" strokeLinecap="round">
+              {perspective3D && (
+                <line
+                  x1={142 + dx}
+                  y1={132 + dy}
+                  x2={212 + dx}
+                  y2={132 + dy}
+                  strokeOpacity="0.55"
+                />
+              )}
+              <line x1="142" y1="132" x2="212" y2="132" />
+              <line x1="150" y1="134" x2="150" y2="226" strokeWidth="3" strokeOpacity="0.55" />
+              <line x1="204" y1="134" x2="204" y2="226" strokeWidth="3" strokeOpacity="0.55" />
+            </g>
+          )}
+          {pose.support === 'cable-top-seat' && (
+            <g>
+              {/* Overhead Pulley Frame & Stack */}
+              <g stroke="#475569" strokeWidth="3.5" strokeLinecap="round">
+                <line x1="148" y1="22" x2="246" y2="22" />
+                <line x1="246" y1="22" x2="246" y2="226" strokeOpacity="0.65" />
+                {/* Seat & Knee Pad */}
+                <line x1="146" y1="184" x2="196" y2="184" strokeWidth="5" />
+                <line x1="170" y1="186" x2="170" y2="226" strokeWidth="4" />
+                <line x1="194" y1="168" x2="214" y2="168" stroke="#64748B" strokeWidth="4.5" />
+              </g>
+              <circle cx="184" cy="24" r="5" fill="#1E293B" stroke="#94A3B8" strokeWidth="1.8" />
+              <line
+                x1={pose.cableOrigin?.[0] ?? 184}
+                y1={pose.cableOrigin?.[1] ?? 24}
+                x2={pose.wrist[0]}
+                y2={pose.wrist[1]}
+                stroke="#94A3B8"
+                strokeWidth="1.5"
+                strokeDasharray="4 3"
+              />
+            </g>
+          )}
+          {pose.support === 'cable-row-bench' && (
+            <g>
+              {/* Low-Row Bench, Footplate & Cable Column */}
+              <g stroke="#475569" strokeWidth="4" strokeLinecap="round">
+                <line x1="108" y1="182" x2="200" y2="182" strokeWidth="5" />
+                <line x1="126" y1="184" x2="126" y2="226" />
+                <line x1="188" y1="184" x2="188" y2="226" />
+                <line x1="248" y1="164" x2="256" y2="202" stroke="#64748B" strokeWidth="4.5" />
+                <line x1="296" y1="92" x2="296" y2="226" strokeOpacity="0.7" />
+              </g>
+              <circle cx="294" cy="152" r="5" fill="#1E293B" stroke="#94A3B8" strokeWidth="1.8" />
+              <line
+                x1={pose.cableOrigin?.[0] ?? 294}
+                y1={pose.cableOrigin?.[1] ?? 152}
+                x2={pose.wrist[0]}
+                y2={pose.wrist[1]}
+                stroke="#94A3B8"
+                strokeWidth="1.5"
+                strokeDasharray="4 3"
+              />
+            </g>
+          )}
+          {pose.support === 'cable-mid' && (
+            <g>
+              <line
+                x1="46"
+                y1="52"
+                x2="46"
+                y2="226"
+                stroke="#475569"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeOpacity="0.7"
+              />
+              <circle
+                cx={pose.cableOrigin?.[0] ?? 52}
+                cy={pose.cableOrigin?.[1] ?? 146}
+                r="5"
+                fill="#1E293B"
+                stroke="#94A3B8"
+                strokeWidth="1.8"
+              />
+              <line
+                x1={pose.cableOrigin?.[0] ?? 52}
+                y1={pose.cableOrigin?.[1] ?? 146}
+                x2={pose.wrist[0]}
+                y2={pose.wrist[1]}
+                stroke="#94A3B8"
+                strokeWidth="1.5"
+                strokeDasharray="4 3"
+              />
+            </g>
+          )}
+          {pose.support === 'calf-machine' && (
+            <g>
+              {/* Elevated Calf Block */}
+              <rect
+                x="162"
+                y="214"
+                width="28"
+                height="13"
+                rx="2"
+                fill="#1E293B"
+                stroke="#64748B"
+                strokeWidth="1.8"
+              />
+              {/* Standing Calf Machine Frame & Pivoting Shoulder Yoke */}
+              <g stroke="#475569" strokeWidth="4" strokeLinecap="round">
+                <line x1="126" y1="38" x2="126" y2="226" />
+                <line x1="126" y1={pose.shoulder[1] - 8} x2={pose.shoulder[0] + 8} y2={pose.shoulder[1] - 8} />
+              </g>
+              <rect
+                x={pose.shoulder[0] - 11}
+                y={pose.shoulder[1] - 13}
+                width="22"
+                height="9"
+                rx="3"
+                fill="#161C24"
+                stroke="#F95738"
+                strokeWidth="1.8"
+              />
+            </g>
           )}
 
           {/* Far-Side Limb Pair (3D Isometric Depth Layer) */}
-          {perspective3D && (
+          {(perspective3D || (pose.rearKnee && pose.rearFoot)) && (
             <g
               stroke="#334155"
               strokeWidth="7"
@@ -484,12 +1014,20 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
               fill="none"
               opacity="0.72"
             >
-              <polyline
-                points={`${pose.ankle[0] + dx},${pose.ankle[1] + dy} ${pose.knee[0] + dx},${pose.knee[1] + dy} ${pose.hip[0] + dx},${pose.hip[1] + dy}`}
-              />
-              <polyline
-                points={`${pose.shoulder[0] + dx},${pose.shoulder[1] + dy} ${pose.elbow[0] + dx},${pose.elbow[1] + dy} ${pose.wrist[0] + dx},${pose.wrist[1] + dy}`}
-              />
+              {pose.rearKnee && pose.rearFoot ? (
+                <polyline
+                  points={`${pose.rearFoot[0]},${pose.rearFoot[1]} ${pose.rearKnee[0]},${pose.rearKnee[1]} ${pose.hip[0] + dx * 0.4},${pose.hip[1] + dy * 0.4}`}
+                />
+              ) : (
+                <polyline
+                  points={`${pose.ankle[0] + dx},${pose.ankle[1] + dy} ${pose.knee[0] + dx},${pose.knee[1] + dy} ${pose.hip[0] + dx},${pose.hip[1] + dy}`}
+                />
+              )}
+              {perspective3D && (
+                <polyline
+                  points={`${pose.shoulder[0] + dx},${pose.shoulder[1] + dy} ${pose.elbow[0] + dx},${pose.elbow[1] + dy} ${pose.wrist[0] + dx},${pose.wrist[1] + dy}`}
+                />
+              )}
             </g>
           )}
 
@@ -570,8 +1108,8 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
             )
           )}
 
-          {/* Barbell / Plate Visual */}
-          {(pose.apparatus === 'barbell' || pose.apparatus === 'bench') && (
+          {/* Load Rendering */}
+          {pose.load === 'barbell' && (
             <g>
               {perspective3D && (
                 <line
@@ -595,8 +1133,7 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
             </g>
           )}
 
-          {/* Dumbbell Visual */}
-          {(pose.apparatus === 'dumbbell' || pose.apparatus === 'incline-bench') && (
+          {pose.load === 'dumbbell' && (
             <g>
               <rect
                 x={pose.barPos[0] - 9}
@@ -608,6 +1145,88 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
                 stroke="#F95738"
                 strokeWidth="1.8"
               />
+            </g>
+          )}
+
+          {pose.load === 'kettlebell' && (
+            <g>
+              {/* Kettlebell Handle */}
+              <path
+                d={`M ${pose.barPos[0] - 5} ${pose.barPos[1] + 2} A 5 5 0 0 1 ${pose.barPos[0] + 5} ${pose.barPos[1] + 2}`}
+                fill="none"
+                stroke="#CBD5E1"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+              {/* Kettlebell Bell Body */}
+              <circle
+                cx={pose.barPos[0]}
+                cy={pose.barPos[1] + 10}
+                r="8.5"
+                fill="#161C24"
+                stroke="#F95738"
+                strokeWidth="2"
+              />
+            </g>
+          )}
+
+          {pose.load === 'cable-handle' && (
+            <g>
+              <rect
+                x={pose.wrist[0] - 5}
+                y={pose.wrist[1] - 3}
+                width="10"
+                height="6"
+                rx="1.5"
+                fill="#1E293B"
+                stroke="#F95738"
+                strokeWidth="1.8"
+              />
+            </g>
+          )}
+
+          {pose.load === 'ab-wheel' && (
+            <g>
+              <circle
+                cx={pose.barPos[0]}
+                cy={pose.barPos[1]}
+                r="12"
+                fill="#161C24"
+                stroke="#F95738"
+                strokeWidth="2.2"
+              />
+              <line
+                x1={pose.barPos[0] - 7}
+                y1={pose.barPos[1]}
+                x2={pose.barPos[0] + 7}
+                y2={pose.barPos[1]}
+                stroke="#CBD5E1"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+            </g>
+          )}
+
+          {pose.load === 'dip-belt-plate' && pose.beltPos && (
+            <g>
+              <line
+                x1={pose.hip[0]}
+                y1={pose.hip[1] + 4}
+                x2={pose.beltPos[0]}
+                y2={pose.beltPos[1] - 7}
+                stroke="#94A3B8"
+                strokeWidth="2"
+                strokeDasharray="2 2"
+              />
+              <circle
+                cx={pose.beltPos[0]}
+                cy={pose.beltPos[1]}
+                r="9"
+                fill="#161C24"
+                stroke="#F95738"
+                strokeWidth="2"
+              />
+              <circle cx={pose.beltPos[0]} cy={pose.beltPos[1]} r="2.2" fill="#CBD5E1" />
             </g>
           )}
 
@@ -649,7 +1268,7 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
               }`}
             >
               <span className="font-mono tabular-nums text-[11px] font-semibold text-[#F95738] pt-px shrink-0">
-                0{idx + 1}
+                {String(idx + 1).padStart(2, '0')}
               </span>
               <p className="text-slate-300">
                 <span className="font-medium text-white">{phase.name}:</span> {phase.cue}
@@ -763,7 +1382,7 @@ export const BiomechanicsVisualizer: React.FC<BiomechanicsVisualizerProps> = ({ 
                     isCurrent ? 'text-[#FF866B]' : 'text-slate-500'
                   }`}
                 >
-                  0{idx + 1}
+                  {String(idx + 1).padStart(2, '0')}
                 </span>
                 <span className="text-[11px] font-medium leading-none truncate w-full">
                   {phase.name}

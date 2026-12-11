@@ -36,9 +36,16 @@ import { ProgressionsExplorer } from './components/ProgressionsExplorer';
 import { RoutineBuilder } from './components/RoutineBuilder';
 import { WorkoutLogView } from './components/WorkoutLogView';
 
-const HERO_IMG = '/src/assets/images/hero_biomechanics_gym_1796940970806.jpg';
-const POSTERIOR_IMG = '/src/assets/images/visual_posterior_chain_1796940969453.jpg';
-const UPPER_PUSH_IMG = '/src/assets/images/visual_upper_push_1796940972401.jpg';
+import heroImg from './assets/images/hero_biomechanics_gym_1796940970806.jpg';
+import posteriorImg from './assets/images/visual_posterior_chain_1796940969453.jpg';
+import upperPushImg from './assets/images/visual_upper_push_1796940972401.jpg';
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
 
 const NAV_ICONS: { id: AppTab; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'atlas', icon: Dumbbell },
@@ -55,6 +62,7 @@ export default function App() {
   const [posteriorImgError, setPosteriorImgError] = useState(false);
   const [pushImgError, setPushImgError] = useState(false);
   const atlasRef = useRef<HTMLDivElement | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
   const activeTab = useTrainingStore((s) => s.activeTab);
   const setActiveTab = useTrainingStore((s) => s.setActiveTab);
@@ -69,6 +77,7 @@ export default function App() {
   const setBodySide = useTrainingStore((s) => s.setBodySide);
   const selectedMuscles = useTrainingStore((s) => s.selectedMuscles);
   const toggleMuscle = useTrainingStore((s) => s.toggleMuscle);
+  const clearSelectedMuscles = useTrainingStore((s) => s.clearSelectedMuscles);
   const clearFilters = useTrainingStore((s) => s.clearFilters);
   const equipmentFilter = useTrainingStore((s) => s.equipmentFilter);
   const setEquipmentFilter = useTrainingStore((s) => s.setEquipmentFilter);
@@ -86,7 +95,9 @@ export default function App() {
   const addExerciseToDraft = useTrainingStore((s) => s.addExerciseToDraft);
   const draftRoutineExercises = useTrainingStore((s) => s.draftRoutineExercises);
   const syncFromServer = useTrainingStore((s) => s.syncFromServer);
+  const clearUserDataOnSignOut = useTrainingStore((s) => s.clearUserDataOnSignOut);
   const syncError = useTrainingStore((s) => s.syncError);
+  const setSyncError = useTrainingStore((s) => s.setSyncError);
   const clearSyncError = useTrainingStore((s) => s.clearSyncError);
 
   const t = UI_COPY[language];
@@ -99,18 +110,52 @@ export default function App() {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       if (firebaseUser) {
-        syncFromServer();
+        syncFromServer(firebaseUser.uid);
+      } else {
+        setAuthMenuOpen(false);
+        clearUserDataOnSignOut();
       }
     });
     return unsub;
-  }, [syncFromServer]);
+  }, [syncFromServer, clearUserDataOnSignOut]);
+
+  useEffect(() => {
+    if (!user) return;
+    const handleOnline = () => {
+      syncFromServer(user.uid);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [user, syncFromServer]);
+
+  useEffect(() => {
+    if (!authMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAuthMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAuthMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [authMenuOpen]);
 
   const handleSignIn = async () => {
     setAuthBusy(true);
+    clearSyncError();
     try {
       await signInWithGoogle();
-    } catch (err) {
-      console.error('Google sign-in dismissed or failed:', err);
+    } catch (err: unknown) {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      setSyncError(code === 'auth/popup-blocked' ? 'signInPopupBlocked' : 'signInFailed');
     } finally {
       setAuthBusy(false);
     }
@@ -118,12 +163,13 @@ export default function App() {
 
   const handleSignOut = async () => {
     setAuthMenuOpen(false);
+    clearUserDataOnSignOut();
     await logOut();
   };
 
-  // Search works seamlessly in both English and Spanish regardless of active UI language
+  // Search works seamlessly in both English and Spanish (accent-insensitive) regardless of active UI language
   const filteredExercises = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeSearchText(searchQuery.trim());
     return EXERCISES.filter((rawEx) => {
       if (selectedMuscles.length > 0) {
         const hitsPrimary = rawEx.primaryMuscles.some((m) => selectedMuscles.includes(m));
@@ -141,10 +187,10 @@ export default function App() {
             (m) =>
               `${UI_COPY.en.muscles[m]} ${UI_COPY.es.muscles[m]} ${MUSCLE_METADATA[m].latinName}`
           )
-          .join(' ')
-          .toLowerCase();
-        const haystack =
-          `${rawEx.name} ${esEx.name} ${rawEx.tagline} ${esEx.tagline} ${rawEx.equipment} ${UI_COPY.es.equipment[rawEx.equipment]} ${muscleLabels}`.toLowerCase();
+          .join(' ');
+        const haystack = normalizeSearchText(
+          `${rawEx.name} ${esEx.name} ${rawEx.tagline} ${esEx.tagline} ${rawEx.equipment} ${UI_COPY.es.equipment[rawEx.equipment]} ${muscleLabels}`
+        );
         if (!haystack.includes(q)) return false;
       }
       return true;
@@ -229,7 +275,7 @@ export default function App() {
 
           {/* Zone 2: 4 Clean Single-Line Nav Links */}
           <nav
-            aria-label="Primary navigation"
+            aria-label={t.aria.primaryNav}
             className="hidden md:flex items-center gap-7 text-sm font-medium"
           >
             {NAV_ICONS.map((item) => {
@@ -255,7 +301,7 @@ export default function App() {
           </nav>
 
           {/* Zone 3: 1 Primary Action */}
-          <div className="relative shrink-0">
+          <div ref={accountMenuRef} className="relative shrink-0">
             {user ? (
               <>
                 <button
@@ -305,12 +351,15 @@ export default function App() {
       {/* Non-intrusive Sync Error Banner */}
       {syncError && (
         <div className="mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300">
-            <span>{syncError}</span>
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300"
+          >
+            <span>{t.errors[syncError]}</span>
             <button
               type="button"
               onClick={clearSyncError}
-              aria-label="Dismiss error"
+              aria-label={t.aria.dismissError}
               className="p-1 hover:opacity-80"
             >
               <X className="h-3.5 w-3.5" />
@@ -353,8 +402,8 @@ export default function App() {
             <section className="relative overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-[#10141A] min-h-[260px] sm:min-h-[300px] flex items-end">
               {!heroImgError ? (
                 <img
-                  src={HERO_IMG}
-                  alt="Minimalist strength training studio with competition barbell and urethane plates"
+                  src={heroImg}
+                  alt={t.hero.imageAlt}
                   referrerPolicy="no-referrer"
                   onError={() => setHeroImgError(true)}
                   className="absolute inset-0 h-full w-full object-cover object-center opacity-70"
@@ -424,7 +473,7 @@ export default function App() {
                   {selectedMuscles.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => clearFilters()}
+                      onClick={() => clearSelectedMuscles()}
                       className="text-xs font-medium text-[#F95738] hover:underline whitespace-nowrap shrink-0"
                     >
                       {t.bodyMap.reset} ({selectedMuscles.length})
@@ -724,7 +773,7 @@ export default function App() {
                 >
                   {!posteriorImgError ? (
                     <img
-                      src={POSTERIOR_IMG}
+                      src={posteriorImg}
                       alt={t.spotlights.rdlTitle}
                       referrerPolicy="no-referrer"
                       onError={() => setPosteriorImgError(true)}
@@ -752,7 +801,7 @@ export default function App() {
                 >
                   {!pushImgError ? (
                     <img
-                      src={UPPER_PUSH_IMG}
+                      src={upperPushImg}
                       alt={t.spotlights.inclineTitle}
                       referrerPolicy="no-referrer"
                       onError={() => setPushImgError(true)}
@@ -813,7 +862,7 @@ export default function App() {
 
       {/* Mobile Fixed Bottom Tab Bar */}
       <nav
-        aria-label="Mobile navigation"
+        aria-label={t.aria.mobileNav}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-black/[0.08] dark:border-white/[0.08] bg-[#F7F8FA]/95 dark:bg-[#090B0E]/95 backdrop-blur-md pb-safe"
       >
         <div className="grid grid-cols-4 h-16 items-center">
